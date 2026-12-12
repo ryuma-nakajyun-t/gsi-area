@@ -1,0 +1,2 @@
+springboot-area/database/06_isj_insert_2025.sql filter=lfs diff=lfs merge=lfs -text
+springboot-area/database/06_isj_normalized_insert.sql filter=lfs diff=lfs merge=lfs -text

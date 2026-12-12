@@ -1,0 +1,266 @@
+---
+- name: Install MySQL 8.4 LTS and apply the area SQL on Linux
+  hosts: mysql_linux
+  become: true
+  gather_facts: true
+  vars_prompt:
+    - name: mysql_root_password
+      prompt: MySQL root password (32 or more hexadecimal characters)
+      private: true
+      confirm: true
+  vars:
+    apply_area_sql: true
+    mysql_root_config: /root/.my.cnf
+    mysql_bootstrap_config: /root/.mysql-bootstrap.cnf
+    mysql_root_setup_sql: /root/.mysql-root-setup.sql
+    mysql_service_name: "{{ 'mysql' if ansible_os_family == 'Debian' else 'mysqld' }}"
+    mysql_server_config: "{{ '/etc/mysql/mysql.conf.d/mysqld.cnf' if ansible_os_family == 'Debian' else '/etc/my.cnf' }}"
+    schema_file: "{{ playbook_dir }}/../../sql-generator/database/01_create_tbl_area.sql"
+    sql_file: "{{ playbook_dir }}/../../sql-generator/output/insert_tbl_area_20260701.sql"
+    remote_schema_file: /tmp/gsi-area-schema.sql
+    remote_sql_file: /tmp/gsi-area-data.sql
+  tasks:
+    - name: Validate the MySQL password and supported Linux family
+      ansible.builtin.assert:
+        that:
+          - mysql_root_password is match('^[A-Fa-f0-9]{32,}$')
+          - ansible_os_family in ['Debian', 'RedHat']
+        fail_msg: Use a 32+ character hexadecimal password and a Debian/Ubuntu or RHEL/Fedora host.
+
+    - name: Check that the area table schema exists on the controller
+      ansible.builtin.stat:
+        path: "{{ schema_file }}"
+      delegate_to: localhost
+      become: false
+      register: local_schema_file
+
+    - name: Stop if the area table schema is missing
+      ansible.builtin.fail:
+        msg: "SQL file not found on the controller: {{ schema_file }}"
+      when: not local_schema_file.stat.exists
+
+    - name: Check that the generated area SQL exists on the controller
+      ansible.builtin.stat:
+        path: "{{ sql_file }}"
+      delegate_to: localhost
+      become: false
+      register: local_area_sql
+
+    - name: Stop if the generated area SQL is missing
+      ansible.builtin.fail:
+        msg: "SQL file not found on the controller: {{ sql_file }}"
+      when: not local_area_sql.stat.exists
+
+    - name: Create the APT keyring directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+      when: ansible_os_family == 'Debian'
+
+    - name: Add the MySQL repository signing key for Debian-based hosts
+      ansible.builtin.get_url:
+        url: https://repo.mysql.com/RPM-GPG-KEY-mysql-2025
+        dest: /etc/apt/keyrings/mysql.asc
+        mode: "0644"
+      when: ansible_os_family == 'Debian'
+
+    - name: Add the MySQL 8.4 LTS APT repository
+      ansible.builtin.apt_repository:
+        repo: >-
+          deb [signed-by=/etc/apt/keyrings/mysql.asc]
+          https://repo.mysql.com/apt/{{ 'ubuntu' if ansible_distribution == 'Ubuntu' else 'debian' }}/
+          {{ ansible_distribution_release }} mysql-8.4-lts
+        filename: mysql-8.4
+        state: present
+      when: ansible_os_family == 'Debian'
+
+    - name: Preseed the MySQL root password for Debian-based hosts
+      ansible.builtin.debconf:
+        name: mysql-community-server
+        question: "{{ item }}"
+        value: "{{ mysql_root_password }}"
+        vtype: password
+      loop:
+        - mysql-community-server/root-pass
+        - mysql-community-server/re-root-pass
+      when: ansible_os_family == 'Debian'
+      no_log: true
+
+    - name: Install MySQL 8.4 LTS from APT
+      ansible.builtin.apt:
+        name: mysql-community-server
+        state: present
+        update_cache: true
+      environment:
+        DEBIAN_FRONTEND: noninteractive
+      when: ansible_os_family == 'Debian'
+
+    - name: Add the MySQL 8.4 LTS YUM repository
+      ansible.builtin.yum_repository:
+        name: mysql-8.4-community
+        description: MySQL 8.4 Community Server
+        baseurl: "https://repo.mysql.com/yum/mysql-8.4-community/{{ 'fc' if ansible_distribution == 'Fedora' else 'el' }}/{{ ansible_distribution_major_version }}/$basearch/"
+        gpgkey: https://repo.mysql.com/RPM-GPG-KEY-mysql-2025
+        gpgcheck: true
+        enabled: true
+        state: present
+      when: ansible_os_family == 'RedHat'
+
+    - name: Install MySQL 8.4 LTS from the YUM repository
+      ansible.builtin.package:
+        name: mysql-community-server
+        state: present
+      when: ansible_os_family == 'RedHat'
+
+    - name: Restrict MySQL to local connections
+      ansible.builtin.lineinfile:
+        path: "{{ mysql_server_config }}"
+        regexp: '^bind-address\\s*='
+        line: bind-address=127.0.0.1
+        insertafter: '^\\[mysqld\\]'
+
+    - name: Enable and start MySQL
+      ansible.builtin.service:
+        name: "{{ mysql_service_name }}"
+        state: started
+        enabled: true
+
+    - name: Apply pending MySQL configuration changes
+      ansible.builtin.meta: flush_handlers
+
+    - name: Check whether MySQL root credentials were already configured
+      ansible.builtin.stat:
+        path: "{{ mysql_root_config }}"
+      register: existing_mysql_root_config
+
+    - name: Configure root credentials on a fresh Debian-based installation
+      ansible.builtin.copy:
+        dest: "{{ mysql_root_config }}"
+        content: |
+          [client]
+          user=root
+          password={{ mysql_root_password }}
+          host=localhost
+        owner: root
+        group: root
+        mode: "0600"
+      when:
+        - ansible_os_family == 'Debian'
+        - not existing_mysql_root_config.stat.exists
+      no_log: true
+
+    - name: Configure root credentials on a fresh RHEL-based installation
+      when:
+        - ansible_os_family == 'RedHat'
+        - not existing_mysql_root_config.stat.exists
+      block:
+        - name: Read the temporary MySQL root password
+          ansible.builtin.shell:
+            cmd: >-
+              sed -n 's/.*temporary password is generated for root@localhost: //p'
+              /var/log/mysqld.log | tail -n 1
+            executable: /bin/sh
+          register: temporary_mysql_root_password
+          changed_when: false
+          no_log: true
+
+        - name: Check that MySQL generated a temporary root password
+          ansible.builtin.assert:
+            that:
+              - temporary_mysql_root_password.stdout | length > 0
+            fail_msg: Could not find the temporary root password in /var/log/mysqld.log.
+          no_log: true
+
+        - name: Write temporary MySQL client credentials
+          ansible.builtin.copy:
+            dest: "{{ mysql_bootstrap_config }}"
+            content: |
+              [client]
+              user=root
+              password="{{ temporary_mysql_root_password.stdout }}"
+              host=localhost
+            owner: root
+            group: root
+            mode: "0600"
+          no_log: true
+
+        - name: Write SQL to set the permanent MySQL root password
+          ansible.builtin.copy:
+            dest: "{{ mysql_root_setup_sql }}"
+            content: "ALTER USER 'root'@'localhost' IDENTIFIED BY '{{ mysql_root_password }}';\n"
+            owner: root
+            group: root
+            mode: "0600"
+          no_log: true
+
+        - name: Set the permanent MySQL root password
+          ansible.builtin.shell:
+            cmd: >-
+              mysql --defaults-extra-file={{ mysql_bootstrap_config | quote }}
+              --connect-expired-password < {{ mysql_root_setup_sql | quote }}
+            executable: /bin/sh
+          no_log: true
+
+        - name: Save permanent MySQL root credentials
+          ansible.builtin.copy:
+            dest: "{{ mysql_root_config }}"
+            content: |
+              [client]
+              user=root
+              password={{ mysql_root_password }}
+              host=localhost
+            owner: root
+            group: root
+            mode: "0600"
+          no_log: true
+      always:
+        - name: Remove the temporary root password SQL file
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop:
+            - "{{ mysql_bootstrap_config }}"
+            - "{{ mysql_root_setup_sql }}"
+
+    - name: Import the area schema and generated data
+      when: apply_area_sql | bool
+      block:
+        - name: Copy the area table schema to the target
+          ansible.builtin.copy:
+            src: "{{ schema_file }}"
+            dest: "{{ remote_schema_file }}"
+            mode: "0600"
+
+        - name: Create the area table
+          ansible.builtin.shell:
+            cmd: >-
+              mysql --defaults-extra-file={{ mysql_root_config | quote }}
+              --default-character-set=utf8mb4 < {{ remote_schema_file | quote }}
+            executable: /bin/sh
+
+        - name: Copy generated area data to the target
+          ansible.builtin.copy:
+            src: "{{ sql_file }}"
+            dest: "{{ remote_sql_file }}"
+            mode: "0600"
+
+        - name: Import generated area data
+          ansible.builtin.shell:
+            cmd: >-
+              mysql --defaults-extra-file={{ mysql_root_config | quote }}
+              --default-character-set=utf8mb4 < {{ remote_sql_file | quote }}
+            executable: /bin/sh
+      always:
+        - name: Remove the temporary SQL files
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop:
+            - "{{ remote_schema_file }}"
+            - "{{ remote_sql_file }}"
+  handlers:
+    - name: Restart MySQL
+      ansible.builtin.service:
+        name: "{{ mysql_service_name }}"
+        state: restarted

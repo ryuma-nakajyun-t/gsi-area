@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>N03 行政区域図</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+    <script defer th:src="@{/n03-map.js}"></script>
+</head>
+
+<body>
+    <main>
+        <p><a th:href="@{/areas}">面積一覧へ戻る</a></p>
+        <h1>N03 行政区域図</h1>
+        <p>都道府県を選択すると、市区町村の境界を表示します。境界にマウスを合わせると名称を確認できます。</p>
+
+        <label for="prefecture">都道府県</label>
+        <select id="prefecture" th:disabled="${#lists.isEmpty(prefectures)}">
+            <option th:each="prefecture : ${prefectures}" th:value="${prefecture.code}" th:text="${prefecture.name}">
+            </option>
+        </select>
+
+        <p id="map-status" role="status" th:if="${#lists.isEmpty(prefectures)}">
+            N03境界データがありません。インポート手順を確認してください。
+        </p>
+        <p id="map-status" role="status" th:unless="${#lists.isEmpty(prefectures)}">
+            都道府県を選択してください。
+        </p>
+        <div class="map-wrap">
+            <svg id="boundary-map" viewBox="0 0 960 640" role="img" aria-label="選択した都道府県の市区町村境界図"
+                preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+    </main>
+</body>
+
+</html>

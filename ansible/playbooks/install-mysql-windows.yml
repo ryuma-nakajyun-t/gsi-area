@@ -1,0 +1,182 @@
+---
+- name: Install MySQL 8.4 LTS and apply the area SQL on Windows
+  hosts: mysql_windows
+  gather_facts: false
+  vars_prompt:
+    - name: mysql_root_password
+      prompt: MySQL root password (32 or more hexadecimal characters)
+      private: true
+      confirm: true
+  vars:
+    apply_area_sql: true
+    schema_file: "{{ playbook_dir }}/../../sql-generator/database/01_create_tbl_area.sql"
+    sql_file: "{{ playbook_dir }}/../../sql-generator/output/insert_tbl_area_20260701.sql"
+    mysql_exe: C:\tools\mysql\current\bin\mysql.exe
+    mysql_service_name: MySQL
+    mysql_root_config: C:\ProgramData\MySQL\client.ini
+    mysql_root_setup_sql: C:\Windows\Temp\mysql-root-setup.sql
+    remote_schema_file: C:\Windows\Temp\gsi-area-schema.sql
+    remote_sql_file: C:\Windows\Temp\gsi-area-sql.sql
+  tasks:
+    - name: Validate the MySQL password
+      ansible.builtin.assert:
+        that:
+          - mysql_root_password is match('^[A-Fa-f0-9]{32,}$')
+        fail_msg: Use a 32+ character hexadecimal password.
+
+    - name: Check that the area table schema exists on the controller
+      ansible.builtin.stat:
+        path: "{{ schema_file }}"
+      delegate_to: localhost
+      register: local_schema_file
+
+    - name: Stop if the area table schema is missing
+      ansible.builtin.fail:
+        msg: "SQL file not found on the controller: {{ schema_file }}"
+      when: not local_schema_file.stat.exists
+
+    - name: Check that the generated area SQL exists on the controller
+      ansible.builtin.stat:
+        path: "{{ sql_file }}"
+      delegate_to: localhost
+      register: local_area_sql
+
+    - name: Stop if the generated area SQL is missing
+      ansible.builtin.fail:
+        msg: "SQL file not found on the controller: {{ sql_file }}"
+      when: not local_area_sql.stat.exists
+
+    - name: Check whether MySQL root credentials were already configured
+      ansible.windows.win_stat:
+        path: "{{ mysql_root_config }}"
+      register: existing_mysql_root_config
+
+    - name: Install MySQL Community Server 8.4 LTS
+      chocolatey.chocolatey.win_chocolatey:
+        name: mysql
+        version: 8.4.13.1
+        state: present
+        package_params: /serviceName:MySQL /port:3306
+
+    - name: Restrict MySQL to local connections
+      ansible.windows.win_lineinfile:
+        path: C:\tools\mysql\current\my.ini
+        regexp: '^bind-address\\s*='
+        line: bind-address=127.0.0.1
+        insertafter: '^\\[mysqld\\]'
+      notify: Restart MySQL
+
+    - name: Enable and start MySQL
+      ansible.windows.win_service:
+        name: "{{ mysql_service_name }}"
+        state: started
+        start_mode: auto
+
+    - name: Apply pending MySQL configuration changes
+      ansible.builtin.meta: flush_handlers
+
+    - name: Set the MySQL root password on a fresh installation
+      ansible.windows.win_shell: |
+        $processInfo = New-Object System.Diagnostics.ProcessStartInfo
+        $processInfo.FileName = '{{ mysql_exe }}'
+        $processInfo.Arguments = '--user=root --protocol=tcp --host=127.0.0.1 --default-character-set=utf8mb4'
+        $processInfo.UseShellExecute = $false
+        $processInfo.RedirectStandardInput = $true
+        $processInfo.CreateNoWindow = $true
+        $process = [System.Diagnostics.Process]::Start($processInfo)
+        $process.StandardInput.WriteLine("ALTER USER 'root'@'localhost' IDENTIFIED BY '{{ mysql_root_password }}';")
+        $process.StandardInput.Close()
+        $process.WaitForExit()
+        if ($process.ExitCode -ne 0) {
+          exit $process.ExitCode
+        }
+      when: not existing_mysql_root_config.stat.exists
+      no_log: true
+
+    - name: Save MySQL root credentials
+      ansible.windows.win_copy:
+        dest: "{{ mysql_root_config }}"
+        content: |
+          [client]
+          user=root
+          password={{ mysql_root_password }}
+          host=127.0.0.1
+      when: not existing_mysql_root_config.stat.exists
+      no_log: true
+
+    - name: Remove inherited permissions from the MySQL credentials file
+      ansible.windows.win_acl_inheritance:
+        path: "{{ mysql_root_config }}"
+        state: absent
+
+    - name: Allow SYSTEM to read the MySQL credentials file
+      ansible.windows.win_acl:
+        path: "{{ mysql_root_config }}"
+        user: S-1-5-18
+        rights: FullControl
+        type: allow
+        state: present
+
+    - name: Allow Administrators to read the MySQL credentials file
+      ansible.windows.win_acl:
+        path: "{{ mysql_root_config }}"
+        user: S-1-5-32-544
+        rights: FullControl
+        type: allow
+        state: present
+
+    - name: Allow the Ansible user to read the MySQL credentials file
+      ansible.windows.win_acl:
+        path: "{{ mysql_root_config }}"
+        user: "{{ ansible_user }}"
+        rights: Read
+        type: allow
+        state: present
+
+    - name: Import the SQL file
+      when: apply_area_sql | bool
+      block:
+        - name: Copy the area table schema to the target
+          ansible.windows.win_copy:
+            src: "{{ schema_file }}"
+            dest: "{{ remote_schema_file }}"
+
+        - name: Create the area table
+          ansible.windows.win_shell: |
+            $mysqlExe = '{{ mysql_exe }}'
+            $optionsFile = '{{ mysql_root_config }}'
+            $sqlFile = '{{ remote_schema_file }}'
+            $command = '""{0}" --defaults-extra-file="{1}" --default-character-set=utf8mb4 < "{2}""' -f $mysqlExe, $optionsFile, $sqlFile
+            & $env:ComSpec /d /s /c $command
+            if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
+            }
+
+        - name: Copy generated area data to the target
+          ansible.windows.win_copy:
+            src: "{{ sql_file }}"
+            dest: "{{ remote_sql_file }}"
+
+        - name: Import generated area data
+          ansible.windows.win_shell: |
+            $mysqlExe = '{{ mysql_exe }}'
+            $optionsFile = '{{ mysql_root_config }}'
+            $sqlFile = '{{ remote_sql_file }}'
+            $command = '""{0}" --defaults-extra-file="{1}" --default-character-set=utf8mb4 < "{2}""' -f $mysqlExe, $optionsFile, $sqlFile
+            & $env:ComSpec /d /s /c $command
+            if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
+            }
+      always:
+        - name: Remove the temporary SQL files
+          ansible.windows.win_file:
+            path: "{{ item }}"
+            state: absent
+          loop:
+            - "{{ remote_schema_file }}"
+            - "{{ remote_sql_file }}"
+  handlers:
+    - name: Restart MySQL
+      ansible.windows.win_service:
+        name: "{{ mysql_service_name }}"
+        state: restarted

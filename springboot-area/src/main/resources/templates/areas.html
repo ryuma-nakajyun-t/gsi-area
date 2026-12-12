@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>都道府県・市区町村 面積一覧</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+
+<body>
+    <main>
+        <h1>都道府県・市区町村 面積一覧</h1>
+        <p><a th:href="@{/map}">N03行政区域図を表示</a></p>
+        <p class="summary">
+            最新調査日の登録件数:
+            <strong th:text="${areaCount}"></strong>
+            件
+        </p>
+
+        <p class="empty" th:if="${#lists.isEmpty(areas)}">
+            面積データがありません。データベースのシードSQLを実行してください。
+        </p>
+
+        <div class="table-wrap" th:unless="${#lists.isEmpty(areas)}">
+            <table>
+                <thead>
+                    <tr>
+                        <th>都道府県</th>
+                        <th>区分</th>
+                        <th>名称</th>
+                        <th>標準地域コード</th>
+                        <th class="numeric">面積（km²）</th>
+                        <th>備考</th>
+                        <th>調査日</th>
+                        <th>出典</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="area : ${areas}">
+                        <td th:text="${area.prefectureName}"></td>
+                        <td th:text="${area.unitType == 'PREFECTURE' ? '都道府県' : '市区町村'}"></td>
+                        <td th:text="${area.unitName}"></td>
+                        <td th:text="${area.localGovernmentCode}"></td>
+                        <td class="numeric">
+                            <span th:if="${area.areaKm2 != null}"
+                                th:text="${#numbers.formatDecimal(area.areaKm2, 1, 2)}"></span>
+                            <span th:unless="${area.areaKm2 != null}">未公表</span>
+                        </td>
+                        <td th:text="${area.areaNote != null ? area.areaNote : ''}"></td>
+                        <td th:text="${area.surveyDate}"></td>
+                        <td><a th:href="${area.sourceUrl}" th:text="${area.sourceName}" target="_blank"
+                                rel="noopener noreferrer"></a></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</body>
+
+</html>

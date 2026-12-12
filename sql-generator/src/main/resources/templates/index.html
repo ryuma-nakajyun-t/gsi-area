@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>面積データ SQL 生成</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main>
+    <h1>面積データ SQL 生成</h1>
+    <p>国土地理院が公開する面積CSVから、指定日のMySQL登録用SQLを生成します。</p>
+    <p><a th:href="@{/weather}">気象庁の過去の気象データをダウンロード</a></p>
+
+    <section class="panel">
+        <form method="post" th:action="@{/generate}" th:object="${form}">
+            <label for="surveyDate">調査日</label>
+            <input id="surveyDate" type="date" th:field="*{surveyDate}" required>
+            <p class="field-error" th:if="${#fields.hasErrors('surveyDate')}"
+               th:errors="*{surveyDate}"></p>
+
+            <label for="userName">登録者名</label>
+            <input id="userName" type="text" th:field="*{userName}" maxlength="50" required>
+            <p class="field-error" th:if="${#fields.hasErrors('userName')}"
+               th:errors="*{userName}"></p>
+
+            <button type="submit">SQLを生成してダウンロード</button>
+        </form>
+    </section>
+
+    <p class="error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+    <p class="note">
+        対応する調査日は令和元年5月1日以降です。対象日のCSVが見つからない場合は生成できません。
+    </p>
+</main>
+</body>
+</html>

@@ -1,0 +1,105 @@
+body {
+    margin: 0;
+    background: #f4f7fb;
+    color: #202b3c;
+    font-family: "Segoe UI", "Yu Gothic UI", sans-serif;
+}
+
+main {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 28px;
+}
+
+h1 {
+    margin: 0 0 12px;
+    font-size: 1.7rem;
+}
+
+.summary {
+    color: #53647a;
+}
+
+.table-wrap {
+    overflow: auto;
+    max-height: calc(100vh - 150px);
+    background: #fff;
+    border: 1px solid #d5deea;
+    border-radius: 8px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+}
+
+th,
+td {
+    padding: 9px 12px;
+    border-bottom: 1px solid #e6ebf2;
+    text-align: left;
+}
+
+th {
+    position: sticky;
+    top: 0;
+    background: #eaf1fa;
+    color: #243b5a;
+}
+
+tbody tr:hover {
+    background: #f5f9ff;
+}
+
+.numeric {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+a {
+    color: #145da0;
+}
+
+.empty {
+    padding: 16px;
+    background: #fff4d6;
+    border-radius: 6px;
+}
+
+label,
+select {
+    margin-right: 8px;
+}
+
+select {
+    padding: 6px 10px;
+    font: inherit;
+}
+
+.map-wrap {
+    min-height: 360px;
+    max-height: calc(100vh - 260px);
+    background: #fff;
+    border: 1px solid #d5deea;
+    border-radius: 8px;
+}
+
+#boundary-map {
+    display: block;
+    width: 100%;
+    height: min(70vh, 720px);
+}
+
+.boundary {
+    fill: #dceaf8;
+    stroke: #315d86;
+    stroke-width: 0.7;
+    vector-effect: non-scaling-stroke;
+}
+
+.boundary:hover {
+    fill: #f2a65a;
+    stroke: #9c4a00;
+    stroke-width: 1.5;
+}
