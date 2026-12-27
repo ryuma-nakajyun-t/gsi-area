@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
+<body>
+    <aside class="gsi-system-sidebar" th:fragment="sidebar">
+        <a class="gsi-system-brand" th:href="@{/}">
+            <span class="gsi-brand-mark" aria-hidden="true">GSI</span>
+            <span><strong>GSI データ管理</strong><small>地理情報統合システム</small></span>
+        </a>
+        <nav class="gsi-system-nav" aria-label="メインメニュー">
+            <a th:href="@{/}">ホーム</a>
+            <a th:href="@{/isj}">位置参照データ</a>
+            <a th:href="@{/map}">行政区域図</a>
+            <span class="gsi-nav-heading">面積</span>
+            <a th:href="@{/areas}">面積一覧</a>
+            <a th:href="@{/area-sql}">面積SQL生成</a>
+            <span class="gsi-nav-heading">気象データ</span>
+            <a th:href="@{/weather/national}">気象データ取得</a>
+            <span class="gsi-nav-heading">運用</span>
+            <a th:href="@{/weather/downloads}">取得データ一覧</a>
+            <a th:href="@{/weather/operations}">気象データ運用状況</a>
+            <a th:href="@{/operations/logs}">操作ログ</a>
+        </nav>
+        <dialog id="navigation-loading-dialog" class="navigation-loading-dialog"
+                aria-labelledby="navigation-loading-message">
+            <div class="navigation-loading-content">
+                <span class="navigation-loading-spinner" aria-hidden="true"></span>
+                <p id="navigation-loading-message">画面を読み込んでいます...</p>
+            </div>
+        </dialog>
+        <script defer th:src="@{/navigation-loading.js}"></script>
+    </aside>
+</body>
+
+</html>

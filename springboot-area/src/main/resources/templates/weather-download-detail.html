@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>気象データの詳細</title>
+    <link rel="stylesheet" th:href="@{/generator.css}">
+    <link rel="stylesheet" th:href="@{/system.css}">
+</head>
+
+<body class="gsi-system-page">
+    <aside th:replace="~{fragments/system-nav :: sidebar}"></aside>
+    <main class="wide-main">
+        <p><a th:href="@{/weather/downloads}">← 登録済みデータ一覧に戻る</a></p>
+        <p><a th:href="@{/weather/operations}">運用状況を見る</a></p>
+        <p class="error notice" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+
+        <section class="panel detail-panel" th:if="${download != null}">
+            <p class="eyebrow">SAVED WEATHER DATA</p>
+            <div class="detail-title">
+                <div>
+                    <h1 th:text="${download.stationName} + ' の気象データ'"></h1>
+                    <p class="muted">
+                        <span th:text="${download.startDate}"></span>
+                        <span aria-hidden="true">〜</span>
+                        <span th:text="${download.endDate}"></span>
+                    </p>
+                </div>
+                <span class="format-badge" th:text="${download.formatLabel}"></span>
+            </div>
+
+            <dl class="detail-grid">
+                <div>
+                    <dt>観測所</dt>
+                    <dd th:text="${download.stationName + '（' + download.stationCode + '）'}"></dd>
+                </div>
+                <div>
+                    <dt>地域コード</dt>
+                    <dd th:text="${download.regionCode}"></dd>
+                </div>
+                <div>
+                    <dt>対象期間</dt>
+                    <dd>
+                        <span th:text="${download.startDate}"></span>
+                        <span aria-hidden="true">〜</span>
+                        <span th:text="${download.endDate}"></span>
+                    </dd>
+                </div>
+                <div>
+                    <dt>登録日時</dt>
+                    <dd th:text="${#temporals.format(download.downloadedAt, 'yyyy/MM/dd HH:mm')}"></dd>
+                </div>
+                <div>
+                    <dt>ファイル名</dt>
+                    <dd class="break-word" th:text="${download.fileName}"></dd>
+                </div>
+                <div>
+                    <dt>ファイルサイズ</dt>
+                    <dd th:text="${#numbers.formatDecimal(download.fileSizeBytes / 1024.0, 1, 1)} + ' KB'"></dd>
+                </div>
+                <div class="detail-wide">
+                    <dt>取得した気象項目</dt>
+                    <dd class="tag-list">
+                        <span class="tag" th:each="label : ${download.elementLabels}" th:text="${label}"></span>
+                    </dd>
+                </div>
+            </dl>
+
+            <div class="actions">
+                <a class="button-link"
+                    th:href="@{/weather/downloads/file(stationCode=${download.stationCode},startDate=${download.startDate},endDate=${download.endDate},elementCodes=${download.elementCodes})}">
+                    保存ファイルをダウンロード
+                </a>
+                <a class="secondary-link" th:href="@{/weather/downloads}">一覧に戻る</a>
+            </div>
+            <p class="note">気象庁から取得したCSV/ZIPをそのまま保存しています。日別の値を画面上で表示する機能はありません。</p>
+        </section>
+
+        <section class="panel empty-state" th:if="${download == null and errorMessage != null}">
+            <h1>詳細を表示できません</h1>
+            <p class="muted" th:text="${errorMessage}"></p>
+            <a class="button-link" th:href="@{/weather/downloads}">一覧に戻る</a>
+        </section>
+    </main>
+</body>
+
+</html>

@@ -12,16 +12,19 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import jp.co.demo.area.config.SecurityConfig;
 import jp.co.demo.area.entity.N03FeatureCollection;
 import jp.co.demo.area.entity.N03Prefecture;
 import jp.co.demo.area.service.N03BoundaryService;
 
-@WebMvcTest(N03MapController.class)
+@WebMvcTest(controllers = N03MapController.class)
+@Import(SecurityConfig.class)
 class N03MapControllerTest {
 
         @Autowired

@@ -44,3 +44,24 @@ CREATE TABLE IF NOT EXISTS tbl_area (
         REFERENCES tbl_area_survey (survey_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   COMMENT='自治体別・調査日別の面積データ';
+
+CREATE TABLE IF NOT EXISTS tbl_area_snapshot (
+    survey_date DATE NOT NULL COMMENT '面積調査日',
+    report_row INT NOT NULL COMMENT '面積調PDFに記載された行番号',
+    local_government_code VARCHAR(5) NOT NULL COMMENT 'PDFに記載された標準地域コード',
+    prefecture_code INT NOT NULL COMMENT '所属都道府県コード',
+    unit_type ENUM('PREFECTURE', 'MUNICIPALITY') NOT NULL COMMENT '自治体の区分',
+    unit_name VARCHAR(50) NOT NULL COMMENT '調査日時点の都道府県名または市区町村名',
+    area_km2 DECIMAL(10, 2) NULL COMMENT '面積（平方キロメートル）',
+    area_note VARCHAR(100) NULL COMMENT '面積調査に付随する備考',
+    PRIMARY KEY (survey_date, report_row),
+    KEY idx_area_snapshot_code (survey_date, local_government_code),
+    KEY idx_area_snapshot_prefecture (survey_date, prefecture_code),
+    CONSTRAINT fk_area_snapshot_survey
+        FOREIGN KEY (survey_date)
+        REFERENCES tbl_area_survey (survey_date),
+    CONSTRAINT fk_area_snapshot_prefecture
+        FOREIGN KEY (prefecture_code)
+        REFERENCES tbl_prefecture (prefecture_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  COMMENT='過去の面積調PDFに記載された自治体情報の履歴';

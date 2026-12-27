@@ -8,6 +8,9 @@ import jp.co.demo.area.entity.N03FeatureCollection;
 import jp.co.demo.area.entity.N03Prefecture;
 import jp.co.demo.area.repository.N03BoundaryRepository;
 
+/**
+ * N03行政区域GeoJSONデータの検索と地図表示用データ変換を担当するサービス。
+ */
 @Service
 public class N03BoundaryService {
 

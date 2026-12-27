@@ -13,5 +13,6 @@ public record Area(
         String areaNote,
         LocalDate surveyDate,
         String sourceName,
-        String sourceUrl) {
+        String sourceUrl,
+        Integer reportRow) {
 }

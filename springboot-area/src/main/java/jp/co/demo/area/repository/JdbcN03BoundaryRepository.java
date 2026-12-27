@@ -12,6 +12,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jp.co.demo.area.entity.N03FeatureCollection;
 import jp.co.demo.area.entity.N03Prefecture;
 
+/**
+ * 行政区域テーブルへ空間検索を行うJDBCリポジトリ。
+ */
 @Repository
 public class JdbcN03BoundaryRepository implements N03BoundaryRepository {
 

@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <title>位置参照データ管理</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+    <link rel="stylesheet" th:href="@{/system.css}">
+    <script defer th:src="@{/isj.js}"></script>
+</head>
+
+<body class="isj-page gsi-system-page">
+    <aside th:replace="~{fragments/system-nav :: sidebar}"></aside>
+
+    <main class="isj-main">
+        <div class="breadcrumb">
+            <span>データ管理</span><span aria-hidden="true">/</span><strong>位置参照情報</strong>
+        </div>
+
+        <section class="page-intro">
+            <div>
+                <p class="eyebrow">ADDRESS REFERENCE DATA</p>
+                <h1>位置参照情報</h1>
+                <p class="page-description">住所と緯度・経度を管理します。データの取得、登録、検索、履歴確認を行えます。</p>
+            </div>
+            <div class="intro-tools">
+                <div class="current-clock" aria-label="現在時刻">
+                    <span class="clock-icon" aria-hidden="true">◷</span>
+                    <span><strong id="current-clock">--:--:--</strong><small id="current-date">----</small></span>
+                </div>
+                <a class="source-link" href="https://nlftp.mlit.go.jp/cgi-bin/isj/dls/_choose_method.cgi">
+                    データ提供元 <span aria-hidden="true">↗</span>
+                </a>
+            </div>
+        </section>
+
+        <nav class="isj-section-nav" aria-label="画面内メニュー">
+            <a href="#data-section"><span aria-hidden="true">↕</span> データ</a>
+            <a href="#records-section"><span aria-hidden="true">≡</span> 一覧表示</a>
+        </nav>
+
+        <section id="data-section" class="workspace-section" aria-labelledby="import-heading">
+            <div class="section-heading">
+                <div>
+                    <p class="section-kicker">DOWNLOAD / UPLOAD</p>
+                    <h2 id="import-heading">データ</h2>
+                </div>
+                <span class="section-step"><span>01</span> ダウンロードまたはアップロード</span>
+            </div>
+
+            <div class="import-grid">
+                <article class="panel import-panel">
+                    <div class="panel-heading">
+                        <span class="method-icon" aria-hidden="true">↧</span>
+                        <div>
+                            <h3>URLからダウンロード</h3>
+                            <p>ZIPファイルのURLを指定して取得します</p>
+                        </div>
+                    </div>
+                    <form id="download-form" class="isj-form">
+                        <div class="field">
+                            <label for="sourceUrls">ダウンロードURL <span class="required-indicator">必須</span></label>
+                            <textarea id="sourceUrls" name="sourceUrls" rows="5" required="required"
+                                spellcheck="false"
+                                placeholder="ZIP直リンクを1行に1件入力&#10;複数ファイルは最大20件"></textarea>
+                        </div>
+                        <div class="field-grid">
+                            <div class="field">
+                                <label for="urlSurveyYear">データ整備年度 <span class="required-indicator">必須</span></label>
+                                <select id="urlSurveyYear" name="surveyYear" required="required">
+                                    <option th:each="year : ${surveyYears}" th:value="${year}" th:text="${year}"
+                                        th:selected="${year == '令和7年'}"></option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="urlLevel">データレベル <span class="required-indicator">必須</span></label>
+                                <select id="urlLevel" name="level" required="required">
+                                    <option value="gaiku">街区レベル</option>
+                                    <option value="choaza">大字・町丁目レベル</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="urlPrefectureCode">都道府県コード <span class="optional">任意</span></label>
+                            <input id="urlPrefectureCode" name="prefectureCode" maxlength="2" inputmode="numeric"
+                                placeholder="例: 13（空欄の場合は全国）">
+                        </div>
+                        <div class="field">
+                            <label for="destinationSubdirectory">サーバー保存先 <span class="optional">任意</span></label>
+                            <input id="destinationSubdirectory" name="destinationSubdirectory"
+                                placeholder="例: 令和7年（空欄は data/isj 直下）">
+                            <span class="form-hint">data/isj 配下の相対フォルダーを指定してください。</span>
+                        </div>
+                        <div class="url-generator">
+                            <button id="generate-download-urls" class="button button-outline" type="button">
+                                選択条件からURLを生成
+                            </button>
+                            <span id="url-generation-status" class="form-hint" role="status" aria-live="polite"></span>
+                            <ul id="generated-url-list" class="generated-url-list"></ul>
+                        </div>
+                        <div class="form-footer">
+                            <span class="form-hint">URLは1行に1件、最大20件。取得したZIPは年度付きの名前で保存します。</span>
+                            <button id="start-download" class="button button-primary" type="submit">
+                                ダウンロードして登録 <span aria-hidden="true">→</span>
+                            </button>
+                        </div>
+                        <div id="download-progress-panel" class="download-progress-panel" hidden>
+                            <div class="download-progress-heading">
+                                <strong id="download-progress-message" role="status" aria-live="polite">
+                                    ダウンロードを開始します。
+                                </strong>
+                                <span id="download-progress-percent">0%</span>
+                            </div>
+                            <progress id="download-progress" max="100" value="0">0%</progress>
+                            <ul id="download-errors" class="download-errors"></ul>
+                            <button id="reload-isj-page" class="button button-outline" type="button" hidden>
+                                履歴を更新
+                            </button>
+                        </div>
+                    </form>
+                </article>
+
+                <article class="panel import-panel">
+                    <div class="panel-heading">
+                        <span class="method-icon upload-icon" aria-hidden="true">↑</span>
+                        <div>
+                            <h3>ZIPファイルをアップロード</h3>
+                            <p>取得済みのZIPファイルを登録します</p>
+                        </div>
+                    </div>
+                    <form class="isj-form" th:action="@{/isj/upload}" method="post" enctype="multipart/form-data">
+                        <div class="field">
+                            <label for="archive">ZIPファイル <span class="required-indicator">必須</span></label>
+                            <input id="archive" name="archive" type="file" accept=".zip" required="required">
+                        </div>
+                        <div class="field-grid">
+                            <div class="field">
+                                <label for="uploadSurveyYear">データ整備年度 <span class="required-indicator">必須</span></label>
+                                <select id="uploadSurveyYear" name="surveyYear" required="required">
+                                    <option th:each="year : ${surveyYears}" th:value="${year}" th:text="${year}"
+                                        th:selected="${year == '令和7年'}"></option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="uploadLevel">データレベル <span class="required-indicator">必須</span></label>
+                                <select id="uploadLevel" name="level" required="required">
+                                    <option value="gaiku">街区レベル</option>
+                                    <option value="choaza">大字・町丁目レベル</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="uploadPrefectureCode">都道府県コード <span class="optional">任意</span></label>
+                            <input id="uploadPrefectureCode" name="prefectureCode" maxlength="2" inputmode="numeric"
+                                placeholder="例: 13（空欄の場合は全国）">
+                        </div>
+                        <div class="form-footer">
+                            <span class="form-hint">ZIP形式に対応しています（最大200MB）。</span>
+                            <button class="button button-secondary" type="submit">
+                                ZIPを登録 <span aria-hidden="true">→</span>
+                            </button>
+                        </div>
+                    </form>
+                </article>
+            </div>
+        </section>
+
+        <section id="records-section" class="workspace-section" aria-labelledby="search-heading">
+            <section class="overview-grid" aria-label="現在の状況">
+                <article class="overview-card">
+                    <span class="overview-icon records-icon" aria-hidden="true">≡</span>
+                    <div><span class="overview-label">今回の検索結果</span>
+                        <strong th:text="${#lists.size(addresses)}">0</strong><small>件（最大500件表示）</small>
+                    </div>
+                </article>
+                <article class="overview-card">
+                    <span class="overview-icon history-icon" aria-hidden="true">↻</span>
+                    <div><span class="overview-label">ダウンロード履歴</span>
+                        <strong th:text="${#lists.size(downloads)}">0</strong><small>件（直近100件）</small>
+                    </div>
+                </article>
+                <article class="overview-card overview-note">
+                    <span class="overview-icon source-icon" aria-hidden="true">i</span>
+                    <div><span class="overview-label">データの取り扱い</span>
+                        <strong class="note-title">出典を明記してご利用ください</strong>
+                        <small>整備年度・ファイル名も併記してください</small>
+                    </div>
+                </article>
+            </section>
+
+            <div class="section-heading">
+                <div>
+                    <p class="section-kicker">REGISTERED RECORDS</p>
+                    <h2 id="search-heading">一覧表示</h2>
+                </div>
+                <a class="button button-outline" th:href="@{/isj.sql}">
+                    <span aria-hidden="true">↓</span> INSERT SQLを出力
+                </a>
+            </div>
+            <div class="panel search-panel">
+                <form class="search-form" th:action="@{/isj}" method="get">
+                    <div class="field">
+                        <label for="prefecture">都道府県</label>
+                        <select id="prefecture" name="prefecture">
+                            <option value="">すべての都道府県</option>
+                            <option th:each="prefectureName : ${prefectures}" th:value="${prefectureName}"
+                                th:text="${prefectureName}" th:selected="${prefectureName == prefecture}"></option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="municipalityCode">市区町村</label>
+                        <select id="municipalityCode" name="municipalityCode">
+                            <option value="">すべての市区町村</option>
+                            <option th:each="municipality : ${municipalities}"
+                                th:value="${municipality.localGovernmentCode}"
+                                th:text="${municipality.prefectureName + ' / ' + municipality.localGovernmentName}"
+                                th:selected="${municipality.localGovernmentCode == municipalityCode}"></option>
+                        </select>
+                    </div>
+                    <div class="field search-keyword">
+                        <label for="keyword">住所</label>
+                        <input id="keyword" name="keyword" type="search" th:value="${keyword}" placeholder="住所・町名など">
+                    </div>
+                    <button class="button button-primary search-button" type="submit">検索</button>
+                </form>
+            </div>
+
+            <div class="table-card">
+                <div class="table-heading">
+                    <div>
+                        <h3>位置参照情報一覧</h3>
+                        <p>条件に一致するデータを表示しています</p>
+                    </div>
+                    <span class="result-count"><strong th:text="${#lists.size(addresses)}">0</strong> 件</span>
+                </div>
+                <div class="table-wrap isj-table-wrap">
+                    <table class="isj-table address-list-table">
+                        <thead>
+                            <tr>
+                                <th><button class="sort-button" type="button" data-sort="text">整備年度</button></th>
+                                <th><button class="sort-button" type="button" data-sort="text">レベル</button></th>
+                                <th><button class="sort-button" type="button" data-sort="text">都道府県</button></th>
+                                <th><button class="sort-button" type="button" data-sort="text">市区町村</button></th>
+                                <th><button class="sort-button" type="button" data-sort="text">住所</button></th>
+                                <th class="numeric"><button class="sort-button" type="button"
+                                        data-sort="number">緯度</button></th>
+                                <th class="numeric"><button class="sort-button" type="button"
+                                        data-sort="number">経度</button></th>
+                                <th><button class="sort-button" type="button" data-sort="text">元ファイル</button></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="address : ${addresses}">
+                                <td><span class="year-tag" th:text="${address.surveyYear}"></span></td>
+                                <td th:text="${address.level == 'gaiku' ? '街区' : '大字・町丁目'}"></td>
+                                <td th:text="${address.prefectureName}"></td>
+                                <td th:text="${address.localGovernmentName}"></td>
+                                <td class="address-cell" th:text="${address.address}"></td>
+                                <td class="numeric coordinate" th:text="${address.latitude}"></td>
+                                <td class="numeric coordinate" th:text="${address.longitude}"></td>
+                                <td class="file-cell" th:text="${address.sourceFileName}"></td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(addresses)}">
+                                <td class="empty-cell" colspan="8">
+                                    <strong>表示できるデータがありません</strong>
+                                    <span>検索条件を変更するか、位置参照情報を登録してください。</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="table-footnote">一度に表示する件数は最大500件です。</div>
+            </div>
+
+            <section class="workspace-section" aria-labelledby="history-heading">
+                <div class="section-heading">
+                    <div>
+                        <p class="section-kicker">ACTIVITY LOG</p>
+                        <h2 id="history-heading">ダウンロード履歴</h2>
+                    </div>
+                    <span class="section-caption">直近100件</span>
+                </div>
+                <div class="table-card">
+                    <div class="table-wrap isj-table-wrap history-table-wrap">
+                        <table class="isj-table">
+                            <thead>
+                                <tr>
+                                    <th>開始日時</th>
+                                    <th>状態</th>
+                                    <th>整備年度</th>
+                                    <th>レベル</th>
+                                    <th>都道府県コード</th>
+                                    <th class="numeric">登録件数</th>
+                                    <th>取得元</th>
+                                    <th>エラー内容</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="download : ${downloads}">
+                                    <td class="date-cell" th:text="${download.startedAt}"></td>
+                                    <td>
+                                        <span class="status-badge"
+                                            th:classappend="${download.status == 'DONE' ? ' status-done' : (download.status == 'FAILED' ? ' status-failed' : ' status-running')}"
+                                            th:text="${download.status == 'DONE' ? '完了' : (download.status == 'FAILED' ? '失敗' : '処理中')}"></span>
+                                    </td>
+                                    <td th:text="${download.surveyYear}"></td>
+                                    <td th:text="${download.level == 'gaiku' ? '街区' : '大字・町丁目'}"></td>
+                                    <td th:text="${download.prefectureCode}"></td>
+                                    <td class="numeric"
+                                        th:text="${#numbers.formatInteger(download.importedCount, 1, 'COMMA')}"></td>
+                                    <td class="source-cell"
+                                        th:text="${download.sourceFileName != null ? download.sourceFileName : download.sourceUrl}">
+                                    </td>
+                                    <td class="error-cell" th:text="${download.errorMessage}"></td>
+                                </tr>
+                                <tr th:if="${#lists.isEmpty(downloads)}">
+                                    <td class="empty-cell" colspan="8">
+                                        <strong>ダウンロード履歴はありません</strong>
+                                        <span>データを取得またはアップロードすると、ここに表示されます。</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </section>
+
+        <footer class="app-footer">
+            <span>位置参照情報データ管理</span>
+            <a href="https://nlftp.mlit.go.jp/cgi-bin/isj/dls/_choose_method.cgi">
+                国土交通省 位置参照情報ダウンロードサービス ↗
+            </a>
+        </footer>
+    </main>
+</body>
+
+</html>

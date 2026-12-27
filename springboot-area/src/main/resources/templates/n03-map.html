@@ -6,13 +6,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>N03 行政区域図</title>
     <link rel="stylesheet" th:href="@{/style.css}">
+    <link rel="stylesheet" th:href="@{/system.css}">
     <script defer th:src="@{/n03-map.js}"></script>
 </head>
 
-<body>
+<body class="gsi-system-page">
+    <aside th:replace="~{fragments/system-nav :: sidebar}"></aside>
     <main>
-        <p><a th:href="@{/areas}">面積一覧へ戻る</a></p>
-        <h1>N03 行政区域図</h1>
+        <header class="page-header">
+            <div>
+                <p><a th:href="@{/areas}">面積一覧へ戻る</a></p>
+                <h1>N03 行政区域図</h1>
+            </div>
+        </header>
         <p>都道府県を選択すると、市区町村の境界を表示します。境界にマウスを合わせると名称を確認できます。</p>
 
         <label for="prefecture">都道府県</label>

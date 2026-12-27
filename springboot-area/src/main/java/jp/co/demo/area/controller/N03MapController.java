@@ -14,6 +14,9 @@ import jp.co.demo.area.entity.N03FeatureCollection;
 import jp.co.demo.area.entity.N03Prefecture;
 import jp.co.demo.area.service.N03BoundaryService;
 
+/**
+ * 行政区域図の表示と地図用境界データの取得を提供するコントローラー。
+ */
 @Controller
 public class N03MapController {
 

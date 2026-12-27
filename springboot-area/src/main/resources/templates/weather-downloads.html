@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>登録済み気象データ</title>
+    <link rel="stylesheet" th:href="@{/generator.css}">
+    <link rel="stylesheet" th:href="@{/system.css}">
+</head>
+
+<body class="gsi-system-page">
+    <aside th:replace="~{fragments/system-nav :: sidebar}"></aside>
+    <main class="wide-main">
+        <p><a th:href="@{/weather/national}">気象データの取得へ戻る</a></p>
+        <header class="page-header">
+            <div>
+                <p class="eyebrow">JMA WEATHER ARCHIVE</p>
+                <h1>登録済み気象データ</h1>
+                <p class="muted">MySQLに保存した取得ファイルの一覧です。行を選ぶと登録内容を確認できます。</p>
+            </div>
+            <a class="button-link" th:href="@{/weather/national}">新しいデータを取得</a>
+        </header>
+        <p><a th:href="@{/weather/operations}">運用ダッシュボードを見る</a></p>
+
+        <p class="error notice" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+
+        <section class="panel table-panel" aria-label="登録済みデータ一覧">
+            <div class="table-wrap" th:if="${!#lists.isEmpty(downloads)}">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">観測所</th>
+                            <th scope="col">対象期間</th>
+                            <th scope="col">気象項目</th>
+                            <th scope="col">形式</th>
+                            <th scope="col">登録日時</th>
+                            <th scope="col"><span class="visually-hidden">詳細</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="download : ${downloads}">
+                            <td>
+                                <strong th:text="${download.stationName}"></strong>
+                                <span class="subtext" th:text="${download.stationCode}"></span>
+                            </td>
+                            <td>
+                                <span th:text="${download.startDate}"></span>
+                                <span aria-hidden="true">〜</span>
+                                <span th:text="${download.endDate}"></span>
+                            </td>
+                            <td>
+                                <span th:each="label, stat : ${download.elementLabels}"
+                                    th:text="${label + (stat.last ? '' : '、')}"></span>
+                            </td>
+                            <td><span class="format-badge" th:text="${download.formatLabel}"></span></td>
+                            <td th:text="${#temporals.format(download.downloadedAt, 'yyyy/MM/dd HH:mm')}"></td>
+                            <td>
+                                <a class="text-link"
+                                    th:href="@{/weather/downloads/detail(stationCode=${download.stationCode},startDate=${download.startDate},endDate=${download.endDate},elementCodes=${download.elementCodes})}">
+                                    詳細を見る <span aria-hidden="true">→</span>
+                                </a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="empty-state" th:if="${#lists.isEmpty(downloads) and errorMessage == null}">
+                <span class="empty-icon" aria-hidden="true">☁</span>
+                <h2>まだデータが登録されていません</h2>
+                <p class="muted">気象データを取得して「MySQLに登録」すると、ここに表示されます。</p>
+                <a class="button-link" th:href="@{/weather/national}">気象データを取得する</a>
+            </div>
+            <div class="empty-state" th:if="${#lists.isEmpty(downloads) and errorMessage != null}">
+                <h2>一覧を表示できません</h2>
+                <p class="muted">データベースの接続設定とテーブルを確認してください。</p>
+            </div>
+        </section>
+    </main>
+</body>
+
+</html>

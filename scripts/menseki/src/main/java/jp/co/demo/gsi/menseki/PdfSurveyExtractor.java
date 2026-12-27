@@ -1,0 +1,392 @@
+package jp.co.demo.gsi.menseki;
+
+import java.io.File;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.text.Normalizer;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
+
+public final class PdfSurveyExtractor {
+
+    private static final List<String> PREFECTURES = List.of(
+            "北海道", "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県",
+            "茨城県", "栃木県", "群馬県", "埼玉県", "千葉県", "東京都", "神奈川県",
+            "新潟県", "富山県", "石川県", "福井県", "山梨県", "長野県", "岐阜県",
+            "静岡県", "愛知県", "三重県", "滋賀県", "京都府", "大阪府", "兵庫県",
+            "奈良県", "和歌山県", "鳥取県", "島根県", "岡山県", "広島県", "山口県",
+            "徳島県", "香川県", "愛媛県", "高知県", "福岡県", "佐賀県", "長崎県",
+            "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県");
+    private static final Pattern CODE = Pattern.compile(
+            "(?<![\\d,.、A-Za-z])(?<code>\\d{2,3})(?![\\d,.、A-Za-z])");
+    private static final Pattern OCR_CODE = Pattern.compile(
+            "^\\s*(?<code>\\d{2,3})(?=\\s|[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}])");
+    private static final Pattern AREA = Pattern.compile(
+            "(?<boundary>(?:境\\s*)+(?:界\\s*)+(?:(?:未\\s*)+(?:定\\s*)+)?)|(?<mark>[*＊]?)(?<area>\\d{1,3}(?:\\s*,\\s*\\d{3})*\\s*\\.\\s*\\d+)(?<ref>[a-zａ-ｚ]*)",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern UNIT_NAME = Pattern.compile(
+            "^\\s*(?<name>[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}々〆ヶヵー・（）()「」]+(?:市|区|町|村))(?=\\s|$)");
+    private static final Pattern OCR_CODE_PREFIX = Pattern.compile(
+            "^\\s*(?<code>[0-9lI](?:\\s*[0-9lI]){1,2})(?<rest>\\s*[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}].*)$");
+    private static final DateTimeFormatter FILE_DATE = DateTimeFormatter.BASIC_ISO_DATE;
+    private static final String AUTHOR = "master";
+
+    private PdfSurveyExtractor() {
+    }
+
+    public static void main(String[] args) throws IOException {
+        if (args.length < 2 || args.length > 3) {
+            throw new IllegalArgumentException(
+                    "Usage: PdfSurveyExtractor <pdf-or-directory> <tsv-output> [ocr-text-directory]");
+        }
+        Path input = Path.of(args[0]);
+        Path ocrTextDirectory = args.length == 3 ? Path.of(args[2]) : null;
+        List<Path> pdfs;
+        if (Files.isDirectory(input)) {
+            try (Stream<Path> files = Files.list(input)) {
+                pdfs = files
+                        .filter(Files::isRegularFile)
+                        .filter(path -> path.getFileName().toString()
+                                .matches("GSI-menseki\\d{8}\\.pdf"))
+                        .sorted()
+                        .toList();
+            }
+        } else {
+            pdfs = List.of(input);
+        }
+        if (pdfs.isEmpty()) {
+            throw new IOException("No main report PDFs found in " + input);
+        }
+
+        List<SurveyRecord> records = new ArrayList<>();
+        for (Path pdf : pdfs) {
+            List<SurveyRecord> surveyRecords = extract(pdf, ocrTextDirectory);
+            long municipalities = surveyRecords.stream()
+                    .filter(record -> record.unitType().equals("MUNICIPALITY"))
+                    .count();
+            if (municipalities < 1_000) {
+                throw new IOException("Too few municipality records extracted from "
+                        + pdf.getFileName() + ": " + municipalities);
+            }
+            System.out.printf("%s: 47 prefectures, %d municipalities%n",
+                    pdf.getFileName(), municipalities);
+            records.addAll(surveyRecords);
+        }
+
+        StringBuilder tsv = new StringBuilder(
+                "survey_date\tprefecture_code\tlocal_government_code\tunit_type\tunit_name\tarea_km2\tarea_note\n");
+        for (SurveyRecord record : records) {
+            tsv.append(record.surveyDate()).append('\t')
+                    .append(record.prefectureCode()).append('\t')
+                    .append(record.localGovernmentCode()).append('\t')
+                    .append(record.unitType()).append('\t')
+                    .append(record.unitName()).append('\t')
+                    .append(record.areaKm2() == null ? "" : record.areaKm2().toPlainString()).append('\t')
+                    .append(record.areaNote() == null ? "" : record.areaNote()).append('\n');
+        }
+        Files.writeString(Path.of(args[1]), tsv, StandardCharsets.UTF_8);
+        System.out.printf("Wrote %d rows from %d PDFs to %s%n",
+                records.size(), pdfs.size(), args[1]);
+    }
+
+    static List<SurveyRecord> extract(Path pdfPath) throws IOException {
+        return extract(pdfPath, null);
+    }
+
+    static List<SurveyRecord> extract(Path pdfPath, Path ocrTextDirectory) throws IOException {
+        LocalDate surveyDate = surveyDateFromFileName(pdfPath.getFileName().toString());
+        String text;
+        boolean ocrText = false;
+        try (PDDocument document = Loader.loadPDF(pdfPath.toFile())) {
+            PDFTextStripper stripper = new PDFTextStripper();
+            stripper.setSortByPosition(true);
+            text = stripper.getText(document);
+        }
+        if (text.length() < 10_000) {
+            Path ocrTextPath = ocrTextDirectory == null
+                    ? null
+                    : ocrTextDirectory.resolve(
+                            pdfPath.getFileName().toString().replaceFirst("\\.pdf$", ".txt"));
+            if (ocrTextPath == null || !Files.isRegularFile(ocrTextPath)) {
+                throw new IOException("PDF has no usable text layer: " + pdfPath
+                        + ". Generate Japanese OCR text and pass its directory.");
+            }
+            text = Files.readString(ocrTextPath, StandardCharsets.UTF_8);
+            ocrText = true;
+        }
+
+        String[] lines = Normalizer.normalize(text, Normalizer.Form.NFKC).split("\\R");
+        int firstDataLine = findChapterLine(lines);
+        Map<String, SurveyRecord> records = new LinkedHashMap<>();
+        int prefectureCode = 0;
+        String prefectureName = null;
+        boolean inMunicipalityChapter = false;
+        boolean inPrefectureTable = false;
+
+        for (int lineNumber = firstDataLine; lineNumber < lines.length; lineNumber++) {
+            String line = ocrText ? normalizeOcrCodePrefix(lines[lineNumber]) : lines[lineNumber];
+            String compactLine = line.replaceAll("\\s+", "");
+            if (prefectureCode == 47
+                    && (compactLine.matches("^付[0-9一二三四五六七八九].*")
+                            || compactLine.startsWith("湖沼面積")
+                            || compactLine.startsWith("島面積"))) {
+                break;
+            }
+
+            if (!inMunicipalityChapter) {
+                inMunicipalityChapter = true;
+            }
+
+            if (compactLine.startsWith("異動事項")
+                    || compactLine.startsWith("異動項目")
+                    || compactLine.startsWith("境界未定等")
+                    || compactLine.startsWith("新たに生じた土地")) {
+                inPrefectureTable = false;
+                continue;
+            }
+
+            for (int i = 0; i < PREFECTURES.size(); i++) {
+                String name = PREFECTURES.get(i);
+                String header = String.format("%02d%s", i + 1, name);
+                String shortHeader = Integer.toString(i + 1) + name;
+                if (compactLine.startsWith(header) || compactLine.startsWith(shortHeader)) {
+                    prefectureCode = i + 1;
+                    prefectureName = name;
+                    inPrefectureTable = true;
+                    break;
+                }
+                if (compactLine.equals(name)) {
+                    prefectureCode = i + 1;
+                    prefectureName = name;
+                    inPrefectureTable = true;
+                    break;
+                }
+            }
+
+            if (prefectureCode == 0 || prefectureName == null || !inPrefectureTable) {
+                continue;
+            }
+
+            List<MatcherRegion> regions = new ArrayList<>();
+            if (ocrText) {
+                Matcher codeMatcher = OCR_CODE.matcher(line);
+                if (codeMatcher.find()) {
+                    regions.add(new MatcherRegion(
+                            codeMatcher.start("code"),
+                            codeMatcher.end("code"),
+                            codeMatcher.group("code")));
+                }
+            } else {
+                Matcher codeMatcher = CODE.matcher(line);
+                while (codeMatcher.find()) {
+                    regions.add(new MatcherRegion(
+                            codeMatcher.start("code"),
+                            codeMatcher.end("code"),
+                            codeMatcher.group("code")));
+                }
+            }
+
+            for (int i = 0; i < regions.size(); i++) {
+                MatcherRegion region = regions.get(i);
+                int end = i + 1 < regions.size() ? regions.get(i + 1).start() : line.length();
+                String remainder = line.substring(region.end(), end);
+                if (region.code().length() == 2) {
+                    addPrefectureRecord(
+                            records, surveyDate, prefectureCode, prefectureName, remainder);
+                } else {
+                    addMunicipalityRecord(
+                            records, surveyDate, prefectureCode, region.code(), remainder);
+                }
+            }
+        }
+
+        long foundPrefectures = records.values().stream()
+                .filter(record -> record.unitType().equals("PREFECTURE"))
+                .count();
+        if (foundPrefectures != PREFECTURES.size()) {
+            throw new IOException(
+                    "Expected 47 prefecture rows in " + pdfPath + " but found " + foundPrefectures);
+        }
+        return List.copyOf(records.values());
+    }
+
+    private static int findChapterLine(String[] lines) throws IOException {
+        int chapterLine = -1;
+        for (int i = 0; i < lines.length; i++) {
+            String compact = lines[i].replaceAll("\\s+", "");
+            if (compact.equals("第III章市区町村別面積")
+                    || compact.equals("第III章市区・町村別面積")
+                    || compact.equals("第III章")
+                    || compact.equals("III.市区町村別面積")
+                    || compact.equals("III市区町村別面積")
+                    || compact.startsWith("第III章市区")
+                    || compact.startsWith("III.市区町村別面積")
+                    || compact.startsWith("III市区町村別面積")) {
+                chapterLine = i;
+            }
+        }
+        if (chapterLine >= 0) {
+            return chapterLine + 1;
+        }
+        throw new IOException("市区町村別面積の章が見つかりません");
+    }
+
+    private static String normalizeOcrCodePrefix(String line) {
+        Matcher matcher = OCR_CODE_PREFIX.matcher(line);
+        if (!matcher.matches()) {
+            return line;
+        }
+        String code = matcher.group("code")
+                .replaceAll("\\s+", "")
+                .replace('l', '1')
+                .replace('I', '1');
+        return code + matcher.group("rest");
+    }
+
+    private static void addPrefectureRecord(
+            Map<String, SurveyRecord> records,
+            LocalDate date,
+            int prefectureCode,
+            String prefectureName,
+            String remainder) throws IOException {
+        String normalized = remainder.replaceAll("\\s+", "");
+        if (!normalized.startsWith(prefectureName)) {
+            return;
+        }
+        String afterName = normalized.substring(prefectureName.length());
+        Matcher areaMatcher = AREA.matcher(afterName);
+        if (!areaMatcher.find() || areaMatcher.group("boundary") != null) {
+            return;
+        }
+        String code = localGovernmentCode(prefectureCode, 0);
+        putRecord(records, new SurveyRecord(
+                date,
+                prefectureCode,
+                code,
+                "PREFECTURE",
+                prefectureName,
+                new BigDecimal(areaMatcher.group("area").replace(",", "")),
+                referenceNote(areaMatcher)));
+    }
+
+    private static void addMunicipalityRecord(
+            Map<String, SurveyRecord> records,
+            LocalDate date,
+            int prefectureCode,
+            String printedCode,
+            String remainder) throws IOException {
+        Matcher nameMatcher = UNIT_NAME.matcher(remainder);
+        if (!nameMatcher.find()) {
+            return;
+        }
+        String name = nameMatcher.group("name");
+        String afterName = remainder.substring(nameMatcher.end());
+        String areaText = normalizeOcrDecimalDigits(afterName);
+        Matcher areaMatcher = AREA.matcher(areaText);
+        BigDecimal area = null;
+        String note = null;
+        if (areaMatcher.find()) {
+            if (areaMatcher.group("boundary") == null) {
+                area = new BigDecimal(areaMatcher.group("area").replaceAll("[,\\s]", ""));
+                note = referenceNote(areaMatcher);
+            } else {
+                note = "境界未定";
+            }
+        } else {
+            throw new IOException("Municipality area is not recognizable for code "
+                    + localGovernmentCode(prefectureCode, Integer.parseInt(printedCode))
+                    + "; name=" + codePoints(name)
+                    + "; remainder=" + codePoints(remainder));
+        }
+        int localCode = Integer.parseInt(printedCode);
+        String code = localGovernmentCode(prefectureCode, localCode);
+        putRecord(records, new SurveyRecord(
+                date, prefectureCode, code, "MUNICIPALITY", name, area, note));
+    }
+
+    private static String referenceNote(Matcher areaMatcher) {
+        String mark = areaMatcher.group("mark");
+        String reference = areaMatcher.group("ref");
+        return (mark != null && !mark.isBlank()) || (reference != null && !reference.isBlank())
+                ? "（参考値）"
+                : null;
+    }
+
+    private static String normalizeOcrDecimalDigits(String value) {
+        value = value.replaceAll("(?<=\\d)[。](?=\\d)", ".");
+        value = value.replaceAll("(?<=\\d)ユ(?=\\d)", ".1");
+        value = value.replaceAll("(?<=\\d)[コー](?=\\d)", ".1");
+        value = value.replaceAll("(?<=\\.)ー(?=\\d)", "1");
+        value = value.replaceAll("(?<=\\d),(?=\\d{2}(?:\\s|[a-zａ-ｚ]|$))", ".");
+        value = value.replaceAll("(?<![A-Za-z])([lLIi]+)(?=\\s*\\.\\s*\\d)", "1");
+        value = value.replace("四定定", "99");
+        Pattern misplacedOnes = Pattern.compile("(?<=\\.)[lLIi]+(?=\\s|$)");
+        Matcher matcher = misplacedOnes.matcher(value);
+        StringBuffer normalized = new StringBuffer();
+        while (matcher.find()) {
+            matcher.appendReplacement(normalized, "1".repeat(matcher.group().length()));
+        }
+        matcher.appendTail(normalized);
+        return normalized.toString();
+    }
+
+    private static void putRecord(Map<String, SurveyRecord> records, SurveyRecord record)
+            throws IOException {
+        String key = record.localGovernmentCode() + "\u0000" + record.unitName();
+        SurveyRecord previous = records.putIfAbsent(key, record);
+        if (previous != null && !previous.equals(record)) {
+            throw new IOException("Conflicting duplicate local-government code: "
+                    + record.localGovernmentCode()
+                    + "; sameName=" + previous.unitName().equals(record.unitName())
+                    + "; previousName=" + codePoints(previous.unitName())
+                    + "; currentName=" + codePoints(record.unitName())
+                    + "; sameArea=" + java.util.Objects.equals(previous.areaKm2(), record.areaKm2())
+                    + "; sameNote=" + java.util.Objects.equals(previous.areaNote(), record.areaNote()));
+        }
+    }
+
+    private static String codePoints(String value) {
+        return value.codePoints()
+                .mapToObj(codePoint -> Integer.toHexString(codePoint))
+                .collect(java.util.stream.Collectors.joining("-"));
+    }
+
+    private static String localGovernmentCode(int prefectureCode, int localCode) {
+        return Integer.toString(prefectureCode * 1000 + localCode);
+    }
+
+    private static LocalDate surveyDateFromFileName(String fileName) {
+        Matcher matcher = Pattern.compile("GSI-menseki(\\d{8})\\.pdf").matcher(fileName);
+        if (!matcher.matches()) {
+            throw new IllegalArgumentException("Unexpected survey PDF name: " + fileName);
+        }
+        return LocalDate.parse(matcher.group(1), FILE_DATE);
+    }
+
+    private record MatcherRegion(int start, int end, String code) {
+    }
+
+    record SurveyRecord(
+            LocalDate surveyDate,
+            int prefectureCode,
+            String localGovernmentCode,
+            String unitType,
+            String unitName,
+            BigDecimal areaKm2,
+            String areaNote) {
+    }
+}

@@ -6,14 +6,43 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>都道府県・市区町村 面積一覧</title>
     <link rel="stylesheet" th:href="@{/style.css}">
+    <link rel="stylesheet" th:href="@{/system.css}">
 </head>
 
-<body>
+<body class="gsi-system-page">
+    <aside th:replace="~{fragments/system-nav :: sidebar}"></aside>
     <main>
-        <h1>都道府県・市区町村 面積一覧</h1>
-        <p><a th:href="@{/map}">N03行政区域図を表示</a></p>
+        <header class="page-header">
+            <div>
+                <h1>都道府県・市区町村 面積一覧</h1>
+                <a th:href="@{/map}">N03行政区域図を表示</a>
+                <a th:href="@{/isj}">位置参照情報を表示</a>
+            </div>
+        </header>
+        <form class="filters" th:action="@{/areas}" method="get">
+            <label for="surveyDate">調査日</label>
+            <select id="surveyDate" name="surveyDate">
+                <option th:each="date : ${surveyDates}" th:value="${date}" th:text="${date}"
+                    th:selected="${date == selectedSurveyDate}"></option>
+            </select>
+
+            <label for="prefecture">都道府県</label>
+            <select id="prefecture" name="prefecture">
+                <option value="">すべて</option>
+                <option th:each="name : ${prefectures}" th:value="${name}" th:text="${name}"
+                    th:selected="${name == selectedPrefecture}"></option>
+            </select>
+
+            <label for="keyword">名称・コード</label>
+            <input id="keyword" name="keyword" type="search" th:value="${keyword}" placeholder="例: 東京 または 13101">
+            <button type="submit">絞り込む</button>
+            <a class="download"
+                th:href="@{/areas.csv(surveyDate=${selectedSurveyDate},prefecture=${selectedPrefecture},keyword=${keyword})}">
+                CSVをダウンロード
+            </a>
+        </form>
         <p class="summary">
-            最新調査日の登録件数:
+            表示件数:
             <strong th:text="${areaCount}"></strong>
             件
         </p>
@@ -40,7 +69,10 @@
                     <tr th:each="area : ${areas}">
                         <td th:text="${area.prefectureName}"></td>
                         <td th:text="${area.unitType == 'PREFECTURE' ? '都道府県' : '市区町村'}"></td>
-                        <td th:text="${area.unitName}"></td>
+                        <td>
+                            <a th:href="@{/areas/{code}(code=${area.localGovernmentCode},surveyDate=${area.surveyDate},reportRow=${area.reportRow})}"
+                                th:text="${area.unitName}"></a>
+                        </td>
                         <td th:text="${area.localGovernmentCode}"></td>
                         <td class="numeric">
                             <span th:if="${area.areaKm2 != null}"
@@ -49,8 +81,7 @@
                         </td>
                         <td th:text="${area.areaNote != null ? area.areaNote : ''}"></td>
                         <td th:text="${area.surveyDate}"></td>
-                        <td><a th:href="${area.sourceUrl}" th:text="${area.sourceName}" target="_blank"
-                                rel="noopener noreferrer"></a></td>
+                        <td><a th:href="${area.sourceUrl}" th:text="${area.sourceName}"></a></td>
                     </tr>
                 </tbody>
             </table>

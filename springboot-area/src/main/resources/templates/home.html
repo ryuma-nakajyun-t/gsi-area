@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>GSI データ管理 - ホーム</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+    <link rel="stylesheet" th:href="@{/system.css}">
+</head>
+<body class="gsi-system-page">
+<aside th:replace="~{fragments/system-nav :: sidebar}"></aside>
+<main>
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">GSI DATA MANAGEMENT</p>
+            <h1>地理情報データ管理</h1>
+            <p class="summary">位置参照情報、面積、行政区域、気象データの各機能を利用できます。</p>
+        </div>
+    </header>
+
+    <section class="gsi-home-grid" aria-label="画面一覧">
+        <a class="gsi-home-card" th:href="@{/isj}">
+            <h2>位置参照データ</h2>
+            <p>住所と緯度・経度の登録、検索、履歴確認を行います。</p>
+        </a>
+        <a class="gsi-home-card" th:href="@{/map}">
+            <h2>行政区域図</h2>
+            <p>都道府県を選んで市区町村の境界を表示します。</p>
+        </a>
+        <article class="gsi-home-card gsi-home-group">
+            <h2>面積</h2>
+            <p>面積データを確認・登録します。</p>
+            <div class="gsi-home-links">
+                <a th:href="@{/areas}">面積一覧</a>
+                <a th:href="@{/area-sql}">面積SQL生成</a>
+            </div>
+        </article>
+        <a class="gsi-home-card" th:href="@{/weather/national}">
+            <h2>気象データ取得</h2>
+            <p>東京を含む全国の観測所を選び、気象データを取得・登録します。</p>
+        </a>
+        <article class="gsi-home-card gsi-home-group">
+            <h2>運用</h2>
+            <p>登録済みの気象データとシステムの状態を確認します。</p>
+            <div class="gsi-home-links">
+                <a th:href="@{/weather/downloads}">取得データ一覧</a>
+                <a th:href="@{/weather/operations}">気象データ運用状況</a>
+                <a th:href="@{/operations/logs}">操作ログ</a>
+            </div>
+        </article>
+    </section>
+</main>
+</body>
+</html>

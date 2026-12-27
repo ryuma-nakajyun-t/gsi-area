@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>気象データ運用状況</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+
+<body>
+    <main class="wide-main">
+        <p><a th:href="@{/weather}">気象データの取得へ戻る</a></p>
+        <header class="page-header">
+            <div>
+                <p class="eyebrow">OPERATIONS</p>
+                <h1>気象データ運用状況</h1>
+                <p class="muted">DB接続と登録済みファイルの状態を確認できます。</p>
+            </div>
+            <div class="header-actions">
+                <a class="secondary-link" th:href="@{/weather/downloads}">登録済みデータ一覧</a>
+                <a class="button-link" th:href="@{/weather}">データ取得</a>
+            </div>
+        </header>
+
+        <p class="error notice" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+
+        <section class="operation-cards" aria-label="運用状況">
+            <article class="operation-card">
+                <span class="card-label">データベース</span>
+                <strong th:classappend="${databaseStatus == '接続正常'} ? ' status-ok' : ' status-warning'"
+                    th:text="${databaseStatus}"></strong>
+                <span class="card-caption">登録テーブルへの接続</span>
+            </article>
+            <article class="operation-card">
+                <span class="card-label">登録ファイル数</span>
+                <strong th:if="${summary != null}"
+                    th:text="${#numbers.formatInteger(summary.totalDownloads, 1, 'COMMA')}"></strong>
+                <strong th:if="${summary == null}">—</strong>
+                <span class="card-caption">観測所・期間・項目ごとの保存件数</span>
+            </article>
+            <article class="operation-card">
+                <span class="card-label">最終登録</span>
+                <strong class="latest-date" th:if="${summary != null and summary.latestDownloadedAt != null}"
+                    th:text="${#temporals.format(summary.latestDownloadedAt, 'yyyy/MM/dd HH:mm')}"></strong>
+                <strong th:if="${summary != null and summary.latestDownloadedAt == null}">登録なし</strong>
+                <strong th:if="${summary == null}">確認できず</strong>
+                <span class="card-caption" th:if="${summary != null and summary.latestStationName != null}"
+                    th:text="${summary.latestStationName}"></span>
+                <span class="card-caption"
+                    th:if="${summary != null and summary.latestStationName == null}">登録データなし</span>
+                <span class="card-caption" th:if="${summary == null}">DB状態を確認してください</span>
+            </article>
+        </section>
+
+        <section class="panel filter-panel" aria-labelledby="filter-title">
+            <div class="section-heading">
+                <div>
+                    <h2 id="filter-title">登録データを検索</h2>
+                    <p class="muted">観測所名・コードと対象期間で絞り込みます。</p>
+                </div>
+            </div>
+            <form class="operation-filters" method="get" th:action="@{/weather/operations}">
+                <div>
+                    <label for="stationQuery">観測所</label>
+                    <input id="stationQuery" type="search" name="stationQuery" placeholder="例: 東京 / s47662"
+                        th:value="${stationQuery}">
+                </div>
+                <div>
+                    <label for="periodStart">対象期間（開始）</label>
+                    <input id="periodStart" type="date" name="periodStart" th:value="${periodStart}">
+                </div>
+                <div>
+                    <label for="periodEnd">対象期間（終了）</label>
+                    <input id="periodEnd" type="date" name="periodEnd" th:value="${periodEnd}">
+                </div>
+                <div class="filter-actions">
+                    <button type="submit">検索</button>
+                    <a class="secondary-link" th:href="@{/weather/operations}">条件をクリア</a>
+                </div>
+            </form>
+        </section>
+
+        <section class="panel table-panel" aria-label="登録ファイル一覧" th:if="${resultPage != null}">
+            <div class="results-heading">
+                <h2>登録ファイル</h2>
+                <p class="muted">
+                    <span th:text="${resultPage.firstItemNumber}"></span>〜
+                    <span th:text="${resultPage.lastItemNumber}"></span>件 /
+                    <span th:text="${resultPage.totalCount}"></span>件
+                </p>
+            </div>
+            <div class="table-wrap" th:if="${!#lists.isEmpty(resultPage.records)}">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">状態</th>
+                            <th scope="col">観測所</th>
+                            <th scope="col">対象期間</th>
+                            <th scope="col">形式</th>
+                            <th scope="col">登録日時</th>
+                            <th scope="col"><span class="visually-hidden">詳細</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="download : ${resultPage.records}">
+                            <td><span class="status-badge">登録済み</span></td>
+                            <td>
+                                <strong th:text="${download.stationName}"></strong>
+                                <span class="subtext" th:text="${download.stationCode}"></span>
+                            </td>
+                            <td>
+                                <span th:text="${download.startDate}"></span>
+                                <span aria-hidden="true">〜</span>
+                                <span th:text="${download.endDate}"></span>
+                            </td>
+                            <td><span class="format-badge" th:text="${download.formatLabel}"></span></td>
+                            <td th:text="${#temporals.format(download.downloadedAt, 'yyyy/MM/dd HH:mm')}"></td>
+                            <td>
+                                <a class="text-link"
+                                    th:href="@{/weather/downloads/detail(stationCode=${download.stationCode},startDate=${download.startDate},endDate=${download.endDate},elementCodes=${download.elementCodes})}">
+                                    詳細 <span aria-hidden="true">→</span>
+                                </a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="empty-state compact-empty" th:if="${resultPage.totalCount == 0}">
+                <h2>条件に一致するデータはありません</h2>
+                <p class="muted">検索条件を変更するか、気象データを登録してください。</p>
+            </div>
+            <nav class="pagination" aria-label="一覧ページ" th:if="${resultPage.totalPages > 1}">
+                <a th:if="${resultPage.hasPrevious}"
+                    th:href="@{/weather/operations(stationQuery=${stationQuery},periodStart=${periodStart},periodEnd=${periodEnd},page=${resultPage.pageNumber - 1})}">
+                    ← 前へ
+                </a>
+                <span>
+                    <span th:text="${resultPage.pageNumber}"></span> /
+                    <span th:text="${resultPage.totalPages}"></span> ページ
+                </span>
+                <a th:if="${resultPage.hasNext}"
+                    th:href="@{/weather/operations(stationQuery=${stationQuery},periodStart=${periodStart},periodEnd=${periodEnd},page=${resultPage.pageNumber + 1})}">
+                    次へ →
+                </a>
+            </nav>
+        </section>
+
+        <p class="operations-note">
+            この画面が示すのはDBに登録されたファイルの状態です。ダウンロード失敗や実行中ジョブの履歴は現在記録していません。
+        </p>
+    </main>
+</body>
+
+</html>

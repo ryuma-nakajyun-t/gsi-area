@@ -1,0 +1,41 @@
+package jp.co.demo.evidence;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * 事前テスト仕様書に必要なケースと実行前状態が記録されることを確認する。
+ */
+class CreateLoadingDialogTestSpecificationTest {
+    /** テスト用の仕様書を保存する一時フォルダー。 */
+    @TempDir
+    Path tempDirectory;
+
+    /**
+     * 仕様書が全テストケースを含み、実行結果欄を未実施で初期化する。
+     *
+     * @throws Exception Excelファイルの作成または読込に失敗した場合
+     */
+    @Test
+    void writesTestCasesWithNotRunStatus() throws Exception {
+        Path output = tempDirectory.resolve("specification.xlsx");
+
+        CreateLoadingDialogTestSpecification.writeSpecification(output);
+
+        assertTrue(Files.isRegularFile(output));
+        try (XSSFWorkbook workbook = new XSSFWorkbook(Files.newInputStream(output))) {
+            var sheet = workbook.getSheet("テスト仕様書");
+            assertEquals("テストID", sheet.getRow(0).getCell(0).getStringCellValue());
+            assertEquals("UI-01", sheet.getRow(9).getCell(0).getStringCellValue());
+            assertEquals("未実施", sheet.getRow(9).getCell(7).getStringCellValue());
+            assertEquals(10, sheet.getLastRowNum() + 1);
+        }
+    }
+}
