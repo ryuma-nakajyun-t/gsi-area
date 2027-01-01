@@ -103,4 +103,3 @@ public class AreaSqlGeneratorController {
         return modelAndView;
     }
 }
-
