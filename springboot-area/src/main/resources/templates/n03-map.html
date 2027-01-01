@@ -5,9 +5,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>N03 行政区域図</title>
-    <link rel="stylesheet" th:href="@{/style.css}">
-    <link rel="stylesheet" th:href="@{/system.css}">
-    <script defer th:src="@{/n03-map.js}"></script>
+    <link rel="stylesheet" th:href="@{/common/style.css}">
+    <link rel="stylesheet" th:href="@{/common/system.css}">
+    <script defer th:src="@{/n03/n03-map.js}"></script>
 </head>
 
 <body class="gsi-system-page">
@@ -23,7 +23,8 @@
 
         <label for="prefecture">都道府県</label>
         <select id="prefecture" th:disabled="${#lists.isEmpty(prefectures)}">
-            <option th:each="prefecture : ${prefectures}" th:value="${prefecture.code}" th:text="${prefecture.name}">
+            <option th:each="prefecture : ${prefectures}" th:value="${prefecture.code}"
+                th:text="${prefecture.name}" th:selected="${prefecture.code == selectedPrefectureCode}">
             </option>
         </select>
 

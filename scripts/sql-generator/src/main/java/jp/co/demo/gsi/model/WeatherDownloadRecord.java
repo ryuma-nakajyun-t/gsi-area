@@ -8,15 +8,15 @@ import java.util.List;
 /**
  * MySQLに保存した気象データファイルのメタデータ。
  *
- * @param stationCode 気象庁の観測所コード
- * @param stationName 観測所名
- * @param regionCode 気象庁の地域コード
- * @param startDate 取得期間の開始日
- * @param endDate 取得期間の終了日
- * @param elementCodes 取得した気象項目コード（カンマ区切り）
- * @param fileName 保存ファイル名
- * @param contentType 保存ファイルのMIMEタイプ
- * @param downloadedAt DBへの登録日時
+ * @param stationCode   気象庁の観測所コード
+ * @param stationName   観測所名
+ * @param regionCode    気象庁の地域コード
+ * @param startDate     取得期間の開始日
+ * @param endDate       取得期間の終了日
+ * @param elementCodes  取得した気象項目コード（カンマ区切り）
+ * @param fileName      保存ファイル名
+ * @param contentType   保存ファイルのMIMEタイプ
+ * @param downloadedAt  DBへの登録日時
  * @param fileSizeBytes 保存ファイルのサイズ（バイト）
  */
 public record WeatherDownloadRecord(
@@ -53,3 +53,4 @@ public record WeatherDownloadRecord(
         return "application/zip".equals(contentType) ? "ZIP" : "CSV";
     }
 }
+

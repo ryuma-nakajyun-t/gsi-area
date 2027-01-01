@@ -40,10 +40,9 @@ public class WeatherCsvRepository {
                 downloaded_at = CURRENT_TIMESTAMP
             """;
 
-    private static final String SELECT_COLUMNS =
-            "station_code, station_name, region_code, start_date, end_date, "
-                    + "element_codes, file_name, content_type, downloaded_at, "
-                    + "OCTET_LENGTH(file_content) AS file_size_bytes";
+    private static final String SELECT_COLUMNS = "station_code, station_name, region_code, start_date, end_date, "
+            + "element_codes, file_name, content_type, downloaded_at, "
+            + "OCTET_LENGTH(file_content) AS file_size_bytes";
 
     private final String url;
     private final String username;
@@ -52,7 +51,7 @@ public class WeatherCsvRepository {
     /**
      * MySQL接続設定を読み込んでリポジトリを生成する。
      *
-     * @param url JDBC接続URL
+     * @param url      JDBC接続URL
      * @param username DBユーザー名
      * @param password DBパスワード
      */
@@ -68,12 +67,12 @@ public class WeatherCsvRepository {
     /**
      * 気象データファイルを複合キーで登録または更新する。
      *
-     * @param station 観測所情報
-     * @param startDate 取得期間の開始日
-     * @param endDate 取得期間の終了日
+     * @param station      観測所情報
+     * @param startDate    取得期間の開始日
+     * @param endDate      取得期間の終了日
      * @param elementCodes 取得した気象項目コード
-     * @param download 保存するCSVまたはZIP
-     * @throws IllegalStateException DB接続設定が不足している場合
+     * @param download     保存するCSVまたはZIP
+     * @throws IllegalStateException    DB接続設定が不足している場合
      * @throws WeatherDatabaseException DBへの登録に失敗した場合
      */
     public void upsert(
@@ -82,12 +81,21 @@ public class WeatherCsvRepository {
             LocalDate endDate,
             List<String> elementCodes,
             WeatherDownload download) {
+        /**
+         * 指定処理を実行する。
+         */
         assertConfigured();
 
         String normalizedCodes = new TreeSet<>(elementCodes).stream()
                 .collect(Collectors.joining(","));
+        /**
+         * リソースを確保し、処理後に解放する。
+         */
         try (Connection connection = DriverManager.getConnection(url, username, password)) {
             connection.setAutoCommit(false);
+            /**
+             * リソースを確保し、処理後に解放する。
+             */
             try (PreparedStatement statement = connection.prepareStatement(UPSERT_SQL)) {
                 statement.setString(1, station.id());
                 statement.setString(2, station.name());
@@ -101,6 +109,9 @@ public class WeatherCsvRepository {
                 statement.executeUpdate();
                 connection.commit();
             } catch (SQLException exception) {
+                /**
+                 * 指定処理を実行する。
+                 */
                 rollback(connection, exception);
                 throw exception;
             }
@@ -115,15 +126,21 @@ public class WeatherCsvRepository {
      * 登録済みファイルのメタデータを登録日時の降順ですべて取得する。
      *
      * @return 登録済みファイルのメタデータ一覧
-     * @throws IllegalStateException DB接続設定が不足している場合
+     * @throws IllegalStateException    DB接続設定が不足している場合
      * @throws WeatherDatabaseException DBからの読み込みに失敗した場合
      */
     public List<WeatherDownloadRecord> findAll() {
+        /**
+         * 指定処理を実行する。
+         */
         assertConfigured();
         String sql = "SELECT " + SELECT_COLUMNS
                 + " FROM tbl_jma_weather_download"
                 + " ORDER BY downloaded_at DESC, station_name, start_date DESC";
         List<WeatherDownloadRecord> records = new ArrayList<>();
+        /**
+         * リソースを確保し、処理後に解放する。
+         */
         try (Connection connection = DriverManager.getConnection(url, username, password);
                 PreparedStatement statement = connection.prepareStatement(sql);
                 ResultSet resultSet = statement.executeQuery()) {
@@ -142,7 +159,7 @@ public class WeatherCsvRepository {
      * 運用画面向けに登録件数と最終登録情報を集計する。
      *
      * @return DB登録件数、最終登録観測所、最終登録日時
-     * @throws IllegalStateException DB接続設定が不足している場合
+     * @throws IllegalStateException    DB接続設定が不足している場合
      * @throws WeatherDatabaseException DBからの集計に失敗した場合
      */
     public WeatherOperationsSummary findOperationsSummary() {
@@ -153,9 +170,15 @@ public class WeatherCsvRepository {
                         FROM tbl_jma_weather_download
                         ORDER BY downloaded_at DESC, station_code, start_date DESC
                         LIMIT 1) AS latest_station_name,
+                       /**
+                        * 指定処理を実行する。
+                        */
                        MAX(downloaded_at) AS latest_downloaded_at
                 FROM tbl_jma_weather_download
                 """;
+        /**
+         * リソースを確保し、処理後に解放する。
+         */
         try (Connection connection = DriverManager.getConnection(url, username, password);
                 PreparedStatement statement = connection.prepareStatement(sql);
                 ResultSet resultSet = statement.executeQuery()) {
@@ -176,15 +199,18 @@ public class WeatherCsvRepository {
      * 観測所と対象期間で絞り込んだ登録ファイルをページ単位で取得する。
      * 対象期間の条件は登録ファイルの取得期間との重なりで判定する。
      *
-     * @param stationQuery 観測所名またはコードの部分一致条件。空欄の場合は無条件
-     * @param periodStart 検索対象期間の開始日。{@code null} の場合は下限なし
-     * @param periodEnd 検索対象期間の終了日。{@code null} の場合は上限なし
+     * @param stationQuery  観測所名またはコードの部分一致条件。空欄の場合は無条件
+     * @param periodStart   検索対象期間の開始日。{@code null} の場合は下限なし
+     * @param periodEnd     検索対象期間の終了日。{@code null} の場合は上限なし
      * @param requestedPage 要求する1始まりのページ番号。範囲外は有効な範囲に補正する
-     * @param pageSize 1ページあたりの件数
+     * @param pageSize      1ページあたりの件数
      * @return ページ情報と該当するファイル一覧
      * @throws IllegalArgumentException ページサイズが1未満の場合
-     * @throws IllegalStateException DB接続設定が不足している場合
+     * @throws IllegalStateException    DB接続設定が不足している場合
      * @throws WeatherDatabaseException DB検索に失敗した場合
+     */
+    /**
+     * 検索条件に一致する内容を取得する。
      */
     public WeatherDownloadPage findPage(
             String stationQuery,
@@ -192,6 +218,9 @@ public class WeatherCsvRepository {
             LocalDate periodEnd,
             long requestedPage,
             int pageSize) {
+        /**
+         * 指定処理を実行する。
+         */
         assertConfigured();
         if (pageSize < 1) {
             throw new IllegalArgumentException("ページサイズは1以上にしてください");
@@ -203,16 +232,25 @@ public class WeatherCsvRepository {
                 + " FROM tbl_jma_weather_download" + filter.whereClause()
                 + " ORDER BY downloaded_at DESC, station_name, start_date DESC"
                 + " LIMIT ? OFFSET ?";
+        /**
+         * リソースを確保し、処理後に解放する。
+         */
         try (Connection connection = DriverManager.getConnection(url, username, password)) {
             long totalCount = count(connection, countSql, filter.parameters());
             long totalPages = Math.max(1, (totalCount + pageSize - 1) / pageSize);
             long pageNumber = Math.min(Math.max(1, requestedPage), totalPages);
             long offset = (pageNumber - 1) * pageSize;
             List<WeatherDownloadRecord> records = new ArrayList<>();
+            /**
+             * リソースを確保し、処理後に解放する。
+             */
             try (PreparedStatement statement = connection.prepareStatement(pageSql)) {
                 int nextParameter = setFilterParameters(statement, filter.parameters());
                 statement.setInt(nextParameter++, pageSize);
                 statement.setLong(nextParameter, offset);
+                /**
+                 * リソースを確保し、処理後に解放する。
+                 */
                 try (ResultSet resultSet = statement.executeQuery()) {
                     while (resultSet.next()) {
                         records.add(toRecord(resultSet));
@@ -231,12 +269,12 @@ public class WeatherCsvRepository {
     /**
      * 複合キーに一致する登録ファイルのメタデータを取得する。
      *
-     * @param stationCode 気象庁の観測所コード
-     * @param startDate 取得期間の開始日
-     * @param endDate 取得期間の終了日
+     * @param stationCode  気象庁の観測所コード
+     * @param startDate    取得期間の開始日
+     * @param endDate      取得期間の終了日
      * @param elementCodes 取得した気象項目コード
      * @return 一致するデータ。存在しない場合は空
-     * @throws IllegalStateException DB接続設定が不足している場合
+     * @throws IllegalStateException    DB接続設定が不足している場合
      * @throws WeatherDatabaseException DB検索に失敗した場合
      */
     public Optional<WeatherDownloadRecord> findByKey(
@@ -244,13 +282,25 @@ public class WeatherCsvRepository {
             LocalDate startDate,
             LocalDate endDate,
             String elementCodes) {
+        /**
+         * 指定処理を実行する。
+         */
         assertConfigured();
         String sql = "SELECT " + SELECT_COLUMNS
                 + " FROM tbl_jma_weather_download"
                 + " WHERE station_code = ? AND start_date = ? AND end_date = ? AND element_codes = ?";
+        /**
+         * リソースを確保し、処理後に解放する。
+         */
         try (Connection connection = DriverManager.getConnection(url, username, password);
                 PreparedStatement statement = connection.prepareStatement(sql)) {
+            /**
+             * 指定された値を設定する。
+             */
             setKey(statement, stationCode, startDate, endDate, elementCodes);
+            /**
+             * リソースを確保し、処理後に解放する。
+             */
             try (ResultSet resultSet = statement.executeQuery()) {
                 return resultSet.next()
                         ? Optional.of(toRecord(resultSet))
@@ -266,12 +316,12 @@ public class WeatherCsvRepository {
     /**
      * 複合キーに一致するCSVまたはZIPの内容を取得する。
      *
-     * @param stationCode 気象庁の観測所コード
-     * @param startDate 取得期間の開始日
-     * @param endDate 取得期間の終了日
+     * @param stationCode  気象庁の観測所コード
+     * @param startDate    取得期間の開始日
+     * @param endDate      取得期間の終了日
      * @param elementCodes 取得した気象項目コード
      * @return 保存ファイル。存在しない場合は空
-     * @throws IllegalStateException DB接続設定が不足している場合
+     * @throws IllegalStateException    DB接続設定が不足している場合
      * @throws WeatherDatabaseException DB検索に失敗した場合
      */
     public Optional<WeatherDownload> findFile(
@@ -279,15 +329,27 @@ public class WeatherCsvRepository {
             LocalDate startDate,
             LocalDate endDate,
             String elementCodes) {
+        /**
+         * 指定処理を実行する。
+         */
         assertConfigured();
         String sql = """
                 SELECT file_name, content_type, file_content
                 FROM tbl_jma_weather_download
                 WHERE station_code = ? AND start_date = ? AND end_date = ? AND element_codes = ?
                 """;
+        /**
+         * リソースを確保し、処理後に解放する。
+         */
         try (Connection connection = DriverManager.getConnection(url, username, password);
                 PreparedStatement statement = connection.prepareStatement(sql)) {
+            /**
+             * 指定された値を設定する。
+             */
             setKey(statement, stationCode, startDate, endDate, elementCodes);
+            /**
+             * リソースを確保し、処理後に解放する。
+             */
             try (ResultSet resultSet = statement.executeQuery()) {
                 return resultSet.next()
                         ? Optional.of(new WeatherDownload(
@@ -341,10 +403,10 @@ public class WeatherCsvRepository {
     /**
      * 気象データテーブルの複合キーをSQL文に設定する。
      *
-     * @param statement キーを設定するSQL文
-     * @param stationCode 気象庁の観測所コード
-     * @param startDate 取得期間の開始日
-     * @param endDate 取得期間の終了日
+     * @param statement    キーを設定するSQL文
+     * @param stationCode  気象庁の観測所コード
+     * @param startDate    取得期間の開始日
+     * @param endDate      取得期間の終了日
      * @param elementCodes 取得した気象項目コード
      * @throws SQLException SQLパラメーターの設定に失敗した場合
      */
@@ -364,8 +426,8 @@ public class WeatherCsvRepository {
      * 検索条件からSQLのWHERE句とバインド値を組み立てる。
      *
      * @param stationQuery 観測所名またはコードの部分一致条件
-     * @param periodStart 検索対象期間の開始日
-     * @param periodEnd 検索対象期間の終了日
+     * @param periodStart  検索対象期間の開始日
+     * @param periodEnd    検索対象期間の終了日
      * @return WHERE句とSQLパラメーターの組
      */
     private QueryFilter createFilter(
@@ -395,7 +457,7 @@ public class WeatherCsvRepository {
      * 指定されたSQLとパラメーターで対象行数を取得する。
      *
      * @param connection 利用するDB接続
-     * @param sql 件数を取得するSQL文
+     * @param sql        件数を取得するSQL文
      * @param parameters SQLに設定するバインド値
      * @return 条件に一致する行数
      * @throws SQLException 件数の取得に失敗した場合
@@ -404,8 +466,17 @@ public class WeatherCsvRepository {
             Connection connection,
             String sql,
             List<Object> parameters) throws SQLException {
+        /**
+         * リソースを確保し、処理後に解放する。
+         */
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            /**
+             * 指定された値を設定する。
+             */
             setFilterParameters(statement, parameters);
+            /**
+             * リソースを確保し、処理後に解放する。
+             */
             try (ResultSet resultSet = statement.executeQuery()) {
                 resultSet.next();
                 return resultSet.getLong(1);
@@ -416,7 +487,7 @@ public class WeatherCsvRepository {
     /**
      * 検索条件をSQL文に順番に設定し、次のパラメーター番号を返す。
      *
-     * @param statement 検索条件を設定するSQL文
+     * @param statement  検索条件を設定するSQL文
      * @param parameters SQLに設定するバインド値
      * @return 次に使用する1始まりのパラメーター番号
      * @throws SQLException SQLパラメーターの設定に失敗した場合
@@ -434,7 +505,7 @@ public class WeatherCsvRepository {
      * 登録失敗時にトランザクションを取り消す。
      * ロールバック自体の失敗は元の例外に抑制例外として追加する。
      *
-     * @param connection ロールバックするDB接続
+     * @param connection        ロールバックするDB接続
      * @param originalException 登録時に発生した元の例外
      */
     private void rollback(Connection connection, SQLException originalException) {
@@ -449,8 +520,9 @@ public class WeatherCsvRepository {
      * SQL検索条件と、そのWHERE句に対応するバインド値。
      *
      * @param whereClause SQLのWHERE句
-     * @param parameters WHERE句に設定する順序付きの値
+     * @param parameters  WHERE句に設定する順序付きの値
      */
     private record QueryFilter(String whereClause, List<Object> parameters) {
     }
 }
+

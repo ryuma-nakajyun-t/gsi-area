@@ -11,12 +11,15 @@ class NationalWeatherServiceTest {
 
     @Test
     void requiresDatabaseConfigurationBeforeFetchingJmaData() {
+        // 事前準備
+        // 実行
         JmaStationCatalogClient stationCatalogClient = mock(JmaStationCatalogClient.class);
         WeatherDataDownloadService downloadService = mock(WeatherDataDownloadService.class);
         WeatherCsvRepository csvRepository = new WeatherCsvRepository("", "", "");
         NationalWeatherService service =
                 new NationalWeatherService(stationCatalogClient, downloadService, csvRepository);
 
+        // 検証
         assertThrows(
                 IllegalStateException.class,
                 () -> service.importToDatabase(
@@ -26,3 +29,4 @@ class NationalWeatherServiceTest {
         verifyNoInteractions(stationCatalogClient, downloadService);
     }
 }
+

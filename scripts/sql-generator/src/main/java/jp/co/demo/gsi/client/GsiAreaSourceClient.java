@@ -100,6 +100,9 @@ public class GsiAreaSourceClient {
                 + surveyDate.getDayOfMonth() + "日時点）";
     }
 
+    /**
+     * Retrieves the requested content.
+     */
     private String getText(String url) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(45))
@@ -123,3 +126,4 @@ public class GsiAreaSourceClient {
     public record SourceDataset(String csv, String csvUrl) {
     }
 }
+

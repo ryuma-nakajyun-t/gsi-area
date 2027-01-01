@@ -10,6 +10,10 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.TreeSet;
 
+/**
+ * 面積調抽出結果のTSVを、
+ * 過去調査スナップショットと調査日マスターを登録するMySQL SQLへ変換する。
+ */
 public final class HistoricalAreaSqlGenerator {
 
     private static final LocalDate SEEDED_SURVEY_DATE = LocalDate.of(2026, 7, 1);
@@ -18,9 +22,19 @@ public final class HistoricalAreaSqlGenerator {
             survey_date\tprefecture_code\tlocal_government_code\tunit_type\tunit_name\tarea_km2\tarea_note
             """.stripTrailing();
 
+    /**
+     * インスタンス生成を許可しないユーティリティコンストラクター。
+     */
     private HistoricalAreaSqlGenerator() {
     }
 
+    /**
+     * TSVを検証し、既存シード日を除外した過去面積調登録SQLを出力する。
+     *
+     * @param args 入力TSVと出力SQLファイルの順に指定する2引数
+     * @throws IOException              入出力、TSVヘッダーまたは行内容が不正な場合
+     * @throws IllegalArgumentException 引数が2個でない場合
+     */
     public static void main(String[] args) throws IOException {
         if (args.length != 2) {
             throw new IllegalArgumentException(
@@ -45,6 +59,13 @@ public final class HistoricalAreaSqlGenerator {
                 surveyDates.size(), output);
     }
 
+    /**
+     * TSVに含まれる調査日を読み取り、既存シード対象日を除外した一覧を返す。
+     *
+     * @param input 読み込むTSV
+     * @return 昇順で重複を除いた過去調査日
+     * @throws IOException ヘッダー、行形式、値が不正な場合
+     */
     private static TreeSet<LocalDate> readSurveyDates(Path input) throws IOException {
         TreeSet<LocalDate> dates = new TreeSet<>();
         try (BufferedReader reader = Files.newBufferedReader(input, StandardCharsets.UTF_8)) {
@@ -61,6 +82,13 @@ public final class HistoricalAreaSqlGenerator {
         return dates;
     }
 
+    /**
+     * TSVヘッダーが想定形式と完全一致することを検証する。
+     *
+     * @param input  検証対象ファイル
+     * @param reader ヘッダーを読み取るリーダー
+     * @throws IOException ヘッダーが一致しない場合
+     */
     private static void requireHeader(Path input, BufferedReader reader) throws IOException {
         String header = reader.readLine();
         if (!TSV_HEADER.equals(header)) {
@@ -68,6 +96,14 @@ public final class HistoricalAreaSqlGenerator {
         }
     }
 
+    /**
+     * TSVの1行を7項目に分割し、都道府県コード、区分、名称、備考を検証する。
+     *
+     * @param line  分割対象のTSV行
+     * @param input エラー表示に使用する入力ファイル
+     * @return 調査日から備考までの7項目配列
+     * @throws IOException 列数または各項目の値が不正な場合
+     */
     private static String[] parseRow(String line, Path input) throws IOException {
         String[] fields = line.split("\t", -1);
         if (fields.length != 7) {
@@ -89,13 +125,20 @@ public final class HistoricalAreaSqlGenerator {
         return fields;
     }
 
+    /**
+     * 過去調査日の出典マスターをSQLへ書き込む。
+     *
+     * @param writer      出力先
+     * @param surveyDates 登録対象の調査日一覧
+     * @throws IOException SQLの書き込みに失敗した場合
+     */
     private static void writeSurveyInsert(BufferedWriter writer, TreeSet<LocalDate> surveyDates)
             throws IOException {
         writer.write("INSERT INTO tbl_area_survey (survey_date, source_name, source_url)\nVALUES\n");
         int index = 0;
         for (LocalDate date : surveyDates) {
             String dateText = date.toString();
-            String sourceName = "全国都道府県市区町村別面積調（" + dateText + "時点）";
+            String sourceName = "全国都道府県市区町村別面積調 (" + dateText + "時点)";
             String sourceUrl = "https://www.gsi.go.jp/KOKUJYOHO/MENCHO/backnumber/"
                     + "GSI-menseki" + date.format(FILE_DATE)
                     + ".pdf";
@@ -105,6 +148,15 @@ public final class HistoricalAreaSqlGenerator {
         }
     }
 
+    /**
+     * 調査日ごとの自治体スナップショット行をSQLへ書き込む。
+     * 入力は調査日昇順である必要があり、既定シード日は除外する。
+     *
+     * @param input  入力TSV
+     * @param reader 現在の位置から読み込むリーダー
+     * @param writer 出力SQLライター
+     * @throws IOException 行形式、調査日順序、またはSQL書き込みに失敗した場合
+     */
     private static void writeSnapshotInserts(
             Path input, BufferedReader reader, BufferedWriter writer)
             throws IOException {
@@ -151,6 +203,13 @@ public final class HistoricalAreaSqlGenerator {
         }
     }
 
+    /**
+     * TSVの面積文字列をMySQL用数値または{@code NULL}へ変換する。
+     *
+     * @param value 面積文字列。空欄は境界未定等を表す
+     * @return SQLリテラル
+     * @throws IOException 数値形式が不正な場合
+     */
     private static String sqlNumber(String value) throws IOException {
         if (value.isBlank()) {
             return "NULL";
@@ -162,10 +221,22 @@ public final class HistoricalAreaSqlGenerator {
         }
     }
 
+    /**
+     * 空欄または面積備考文字列をMySQL用の{@code NULL}または文字列リテラルへ変換する。
+     *
+     * @param value 変換対象の備考
+     * @return SQLリテラル
+     */
     private static String sqlNullableString(String value) {
         return value.isBlank() ? "NULL" : "'" + sqlString(value) + "'";
     }
 
+    /**
+     * シングルクォートをMySQL文字列リテラル用にエスケープする。
+     *
+     * @param value エスケープ対象
+     * @return エスケープ済み文字列
+     */
     private static String sqlString(String value) {
         return value.replace("'", "''");
     }

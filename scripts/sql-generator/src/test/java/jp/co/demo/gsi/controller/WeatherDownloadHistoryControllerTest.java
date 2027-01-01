@@ -34,19 +34,27 @@ class WeatherDownloadHistoryControllerTest {
 
     @Test
     void showsSavedDownloadsAndLinksToTheirDetails() throws Exception {
+        // 事前準備
         when(csvRepository.findAll()).thenReturn(List.of(sampleRecord()));
 
+        // 実行
         mockMvc.perform(get("/weather/downloads"))
+                // 検証
                 .andExpect(status().isOk())
+                // 検証
                 .andExpect(view().name("weather-downloads"))
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("東京")))
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("日平均気温")))
+                // 検証
                 .andExpect(content().string(
                         org.hamcrest.Matchers.containsString("/weather/downloads/detail?")));
     }
 
     @Test
     void showsDownloadDetailsAndOffersTheSavedFile() throws Exception {
+        // 事前準備
         when(csvRepository.findByKey(
                 "s47662",
                 LocalDate.of(2025, 1, 1),
@@ -54,22 +62,29 @@ class WeatherDownloadHistoryControllerTest {
                 "101,201"))
                 .thenReturn(Optional.of(sampleRecord()));
 
+        // 実行
         mockMvc.perform(get("/weather/downloads/detail")
                         .param("stationCode", "s47662")
                         .param("startDate", "2025-01-01")
                         .param("endDate", "2025-01-02")
                         .param("elementCodes", "101,201"))
+                // 検証
                 .andExpect(status().isOk())
+                // 検証
                 .andExpect(view().name("weather-download-detail"))
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("東京（s47662）")))
+                // 検証
                 .andExpect(content().string(
                         org.hamcrest.Matchers.containsString("tokyo_weather_20250101_20250102.csv")))
+                // 検証
                 .andExpect(content().string(
                         org.hamcrest.Matchers.containsString("/weather/downloads/file?")));
     }
 
     @Test
     void returnsNotFoundForAnUnknownDownload() throws Exception {
+        // 事前準備
         when(csvRepository.findByKey(
                 "s47662",
                 LocalDate.of(2025, 1, 1),
@@ -77,19 +92,24 @@ class WeatherDownloadHistoryControllerTest {
                 "101,201"))
                 .thenReturn(Optional.empty());
 
+        // 実行
         mockMvc.perform(get("/weather/downloads/detail")
                         .param("stationCode", "s47662")
                         .param("startDate", "2025-01-01")
                         .param("endDate", "2025-01-02")
                         .param("elementCodes", "101,201"))
+                // 検証
                 .andExpect(status().isNotFound())
+                // 検証
                 .andExpect(view().name("weather-download-detail"))
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
                         "指定された登録データが見つかりません")));
     }
 
     @Test
     void downloadsTheStoredFile() throws Exception {
+        // 事前準備
         byte[] csv = "date,temp\n2025-01-01,10.0".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         when(csvRepository.findFile(
                 "s47662",
@@ -107,13 +127,18 @@ class WeatherDownloadHistoryControllerTest {
                         .param("startDate", "2025-01-01")
                         .param("endDate", "2025-01-02")
                         .param("elementCodes", "101,201"))
+                // 検証
                 .andExpect(status().isOk())
+                // 検証
                 .andExpect(content().contentType(MediaType.parseMediaType("text/csv")))
+                // 検証
                 .andExpect(header().string(
                         "Content-Disposition",
                         org.hamcrest.Matchers.containsString("tokyo_weather_20250101_20250102.csv")))
+                // 検証
                 .andExpect(content().bytes(csv));
 
+        // 検証
         verify(csvRepository).findFile(
                 "s47662",
                 LocalDate.of(2025, 1, 1),
@@ -123,16 +148,22 @@ class WeatherDownloadHistoryControllerTest {
 
     @Test
     void explainsWhenDatabaseConfigurationIsMissing() throws Exception {
+        // 事前準備
         when(csvRepository.findAll())
                 .thenThrow(new IllegalStateException("WEATHER_DB_URL と WEATHER_DB_USERNAME を設定してください"));
 
+        // 実行
         mockMvc.perform(get("/weather/downloads"))
+                // 検証
                 .andExpect(status().isServiceUnavailable())
+                // 検証
                 .andExpect(view().name("weather-downloads"))
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
                         "WEATHER_DB_URL と WEATHER_DB_USERNAME")));
     }
 
+    
     private WeatherDownloadRecord sampleRecord() {
         return new WeatherDownloadRecord(
                 "s47662",
@@ -147,3 +178,4 @@ class WeatherDownloadHistoryControllerTest {
                 2048);
     }
 }
+

@@ -1,4 +1,5 @@
-﻿param(
+﻿# GMLの入力先、MySQLのアップロード先、動作モードを受け取る。
+param(
     [string]$SourceDirectory = (
         Join-Path $PSScriptRoot '..\data\n03\20260101\N03-20260101_GML'
     ),
@@ -9,7 +10,9 @@
     [switch]$ReplaceExisting
 )
 
+# インポート処理の例外を即時停止として扱う。
 $ErrorActionPreference = 'Stop'
+# 外部実行に必要なバイナリとパスを定義する。
 $mysqlExe = 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe'
 $javaExe = (
     'C:\Program Files\Eclipse Adoptium\jdk-21.0.13.9-hotspot\bin\java.exe'
@@ -20,7 +23,9 @@ $javaSource = Join-Path `
 $sourceRoot = [IO.Path]::GetFullPath($SourceDirectory)
 $uploadRoot = [IO.Path]::GetFullPath($UploadDirectory)
 
+# SQL実行をラップし、終了コードとエラー出力を検査する。
 function Invoke-MySql {
+    # GMLの入力先、MySQLのアップロード先、動作モードを受け取る。
     param([Parameter(Mandatory = $true)][string]$Sql)
 
     $result = & $mysqlExe --no-defaults --protocol=tcp `
@@ -33,7 +38,9 @@ function Invoke-MySql {
     return $result
 }
 
+# 検証用・本番用テーブルのスキーマSQLを生成する。
 function New-N03TableSql {
+    # GMLの入力先、MySQLのアップロード先、動作モードを受け取る。
     param(
         [Parameter(Mandatory = $true)][string]$TableName,
         [Parameter(Mandatory = $true)][string]$TableComment
@@ -57,7 +64,9 @@ CREATE TABLE prefdb.$TableName (
 "@
 }
 
+# TSVからWKBジオメトリをMySQLへロードするSQLを生成する。
 function New-N03LoadSql {
+    # GMLの入力先、MySQLのアップロード先、動作モードを受け取る。
     param(
         [Parameter(Mandatory = $true)][string]$FilePath,
         [Parameter(Mandatory = $true)][string]$TableName
@@ -82,7 +91,9 @@ SET n03_001 = @n03_001,
 "@
 }
 
+# 行数、SRID、ジオメトリ妥当性を集計する。
 function Get-N03Validation {
+    # GMLの入力先、MySQLのアップロード先、動作モードを受け取る。
     param([Parameter(Mandatory = $true)][string]$TableName)
 
     $result = Invoke-MySql @"
@@ -94,7 +105,9 @@ FROM prefdb.$TableName;
     return (($result | Select-Object -Last 1) -split "`t")
 }
 
+# Javaソースを実行してGMLをTSVへ変換する。
 function Export-N03Gml {
+    # GMLの入力先、MySQLのアップロード先、動作モードを受け取る。
     param(
         [Parameter(Mandatory = $true)][string]$InputPath,
         [Parameter(Mandatory = $true)][string]$OutputPath,
@@ -111,10 +124,12 @@ function Export-N03Gml {
     }
     $previousErrorPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
+    # パスワード復元と一時ファイル削除を含め、処理全体を例外安全にする。
     try {
         $output = & $javaExe @arguments 2>&1
         $exitCode = $LASTEXITCODE
-    } finally {
+    }
+    finally {
         $ErrorActionPreference = $previousErrorPreference
     }
     if ($exitCode -ne 0) {
@@ -123,8 +138,8 @@ function Export-N03Gml {
 
     $lines = @($output | ForEach-Object { "$_" })
     $rowLine = $lines |
-        Where-Object { $_ -match '^ROWS=(\d+)$' } |
-        Select-Object -Last 1
+    Where-Object { $_ -match '^ROWS=(\d+)$' } |
+    Select-Object -Last 1
     if (-not $rowLine) {
         throw "Java GML exporter did not report its row count: $($lines -join '; ')"
     }
@@ -136,6 +151,7 @@ function Export-N03Gml {
     return [long]($rowLine -replace '^ROWS=', '')
 }
 
+# 必要な実行ファイル、ソース、アップロード先を事前検証する。
 if (-not (Test-Path -LiteralPath $mysqlExe -PathType Leaf)) {
     throw "MySQL client not found: $mysqlExe"
 }
@@ -152,21 +168,22 @@ if (-not (Test-Path -LiteralPath $uploadRoot -PathType Container)) {
     throw "MySQL secure upload directory not found: $uploadRoot"
 }
 
+# 行政区域と都道府県の変換・テーブル名を定義する。
 $layers = @(
     @{
-        Name = 'admin'
-        Stem = 'N03-20260101'
-        Stage = 'tbl_n03_admin_boundary_20260101_load'
-        Final = 'tbl_n03_admin_boundary_20260101'
-        Backup = 'tbl_n03_admin_boundary_20260101_shp_backup'
+        Name    = 'admin'
+        Stem    = 'N03-20260101'
+        Stage   = 'tbl_n03_admin_boundary_20260101_load'
+        Final   = 'tbl_n03_admin_boundary_20260101'
+        Backup  = 'tbl_n03_admin_boundary_20260101_shp_backup'
         Comment = '2026年1月1日時点の自治体行政区域'
     },
     @{
-        Name = 'prefecture'
-        Stem = 'N03-20260101_prefecture'
-        Stage = 'tbl_n03_prefecture_boundary_20260101_load'
-        Final = 'tbl_n03_prefecture_boundary_20260101'
-        Backup = 'tbl_n03_prefecture_boundary_20260101_shp_backup'
+        Name    = 'prefecture'
+        Stem    = 'N03-20260101_prefecture'
+        Stage   = 'tbl_n03_prefecture_boundary_20260101_load'
+        Final   = 'tbl_n03_prefecture_boundary_20260101'
+        Backup  = 'tbl_n03_prefecture_boundary_20260101_shp_backup'
         Comment = '2026年1月1日時点の都道府県行政区域'
     }
 )
@@ -175,8 +192,10 @@ $hadPassword = -not [string]::IsNullOrEmpty($env:MYSQL_PWD)
 $savedPassword = $env:MYSQL_PWD
 $securePassword = $null
 $passwordPointer = [IntPtr]::Zero
+# クリーンアップ対象の一時TSVを保持する。
 $temporaryFiles = New-Object System.Collections.Generic.List[string]
 
+# パスワード復元と一時ファイル削除を含め、処理全体を例外安全にする。
 try {
     if (-not $hadPassword) {
         $securePassword = Read-Host `
@@ -186,10 +205,12 @@ try {
             $securePassword
         )
         $env:MYSQL_PWD =
-            [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer)
+        [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer)
     }
 
+    # 本番投入前に少量サンプルでロードと検証を行う。
     if ($TestOnly) {
+        # ステージングテーブル作成、ロード、検証をレイヤーごとに実行する。
         foreach ($layer in $layers) {
             $id = [guid]::NewGuid().ToString('N')
             $table = "n03_gml_probe_$id"
@@ -199,9 +220,10 @@ try {
             $temporaryFiles.Add($tsv)
             $xml = Join-Path $sourceRoot ($layer.Stem + '.xml')
             $rows = Export-N03Gml $xml $tsv 25
+            # パスワード復元と一時ファイル削除を含め、処理全体を例外安全にする。
             try {
                 Invoke-MySql (New-N03TableSql $table 'N03 GML import validation') |
-                    Out-Null
+                Out-Null
                 Invoke-MySql (New-N03LoadSql $tsv $table) | Out-Host
                 $values = Get-N03Validation $table
                 if ([long]$values[0] -ne $rows -or
@@ -229,16 +251,19 @@ LIMIT 1;
                     '{0}: {1} sample polygons loaded, SRID 6668' -f
                     $layer.Name, $rows
                 )
-            } finally {
+            }
+            finally {
                 Invoke-MySql "DROP TABLE IF EXISTS prefdb.$table;" |
-                    Out-Null
+                Out-Null
             }
         }
         return
     }
-
+    
+    # 既存テーブルとの衝突を検査し、上書きを防ぐ。
     $stagingAndBackupNames = @()
     $finalNames = @()
+    # ステージングテーブル作成、ロード、検証をレイヤーごとに実行する。
     foreach ($layer in $layers) {
         $stagingAndBackupNames += $layer.Stage
         $stagingAndBackupNames += $layer.Backup
@@ -270,7 +295,9 @@ WHERE table_schema = 'prefdb'
         throw 'N03 final tables already exist; use -ReplaceExisting to preserve them as backups.'
     }
 
+    # 各レイヤーのGMLをTSVへ変換し、件数を記録する。
     $files = @{}
+    # ステージングテーブル作成、ロード、検証をレイヤーごとに実行する。
     foreach ($layer in $layers) {
         $xml = Join-Path $sourceRoot ($layer.Stem + '.xml')
         if (-not (Test-Path -LiteralPath $xml -PathType Leaf)) {
@@ -292,10 +319,12 @@ WHERE table_schema = 'prefdb'
         )
     }
 
+    # ステージングテーブル作成、ロード、検証をレイヤーごとに実行する。
     foreach ($layer in $layers) {
         Invoke-MySql (New-N03TableSql $layer.Stage $layer.Comment) |
-            Out-Null
+        Out-Null
     }
+    # ステージングテーブル作成、ロード、検証をレイヤーごとに実行する。
     foreach ($layer in $layers) {
         Invoke-MySql (
             New-N03LoadSql $files[$layer.Name].Path $layer.Stage
@@ -316,13 +345,16 @@ WHERE table_schema = 'prefdb'
         }
     }
 
+    # ステージングテーブル作成、ロード、検証をレイヤーごとに実行する。
     foreach ($layer in $layers) {
         Invoke-MySql @"
+# 検証済みステージングテーブルへ検索用インデックスを追加する。
 ALTER TABLE prefdb.$($layer.Stage)
-    ADD INDEX ix_n03_code (n03_007),
+        ADD INDEX ix_n03_code (n03_007),
     ADD SPATIAL INDEX sx_n03_geom (geom);
 "@ | Out-Null
     }
+    # -ReplaceExisting指定時だけ既存テーブルをバックアップへ退避する。
     if ($existingFinalCount -eq 2) {
         if (-not $ReplaceExisting) {
             throw 'Replacing existing N03 tables requires -ReplaceExisting.'
@@ -334,14 +366,16 @@ RENAME TABLE
     prefdb.$($layers[1].Final) TO prefdb.$($layers[1].Backup),
     prefdb.$($layers[1].Stage) TO prefdb.$($layers[1].Final);
 "@ | Out-Null
-    } else {
+    }
+    else {
         Invoke-MySql @"
 RENAME TABLE
     prefdb.$($layers[0].Stage) TO prefdb.$($layers[0].Final),
-    prefdb.$($layers[1].Stage) TO prefdb.$($layers[1].Final);
+        prefdb.$($layers[1].Stage) TO prefdb.$($layers[1].Final);
 "@ | Out-Null
     }
 
+    # ステージングテーブル作成、ロード、検証をレイヤーごとに実行する。
     foreach ($layer in $layers) {
         $values = Get-N03Validation $layer.Final
         Write-Output (
@@ -349,13 +383,17 @@ RENAME TABLE
             $layer.Final, $values[0], $values[1], $values[2]
         )
     }
+    # -ReplaceExisting指定時だけ既存テーブルをバックアップへ退避する。
     if ($existingFinalCount -eq 2) {
         Write-Output (
             'Previous SHP-import tables preserved as {0} and {1}.' -f
             $layers[0].Backup, $layers[1].Backup
         )
     }
-} finally {
+}
+finally {
+    # 確保したパスワードと一時ファイルを常に復元・削除する。
+    # 処理完了時に一時TSVを削除し、アップロード先を復元する。
     foreach ($path in $temporaryFiles) {
         if (Test-Path -LiteralPath $path) {
             Remove-Item -LiteralPath $path -Force
@@ -366,7 +404,8 @@ RENAME TABLE
     }
     if ($hadPassword) {
         $env:MYSQL_PWD = $savedPassword
-    } else {
+    }
+    else {
         Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue
     }
 }

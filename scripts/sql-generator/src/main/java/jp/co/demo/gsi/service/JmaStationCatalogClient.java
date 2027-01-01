@@ -23,23 +23,28 @@ import org.springframework.stereotype.Component;
 @Component
 public class JmaStationCatalogClient {
 
-    private static final URI STATION_URI =
-            URI.create("https://www.data.jma.go.jp/risk/obsdl/top/station");
+    private static final URI STATION_URI = URI.create("https://www.data.jma.go.jp/risk/obsdl/top/station");
 
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
     private final URI stationUri;
 
     @Autowired
+    /**
+     * インスタンスを初期化する。
+     */
     public JmaStationCatalogClient(ObjectMapper objectMapper) {
         this(HttpClient.newBuilder()
-                        .connectTimeout(Duration.ofSeconds(20))
-                        .followRedirects(HttpClient.Redirect.NORMAL)
-                        .build(),
+                .connectTimeout(Duration.ofSeconds(20))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build(),
                 objectMapper,
                 STATION_URI);
     }
 
+    /**
+     * インスタンスを初期化する。
+     */
     JmaStationCatalogClient(
             HttpClient httpClient,
             ObjectMapper objectMapper,
@@ -49,6 +54,9 @@ public class JmaStationCatalogClient {
         this.stationUri = stationUri;
     }
 
+    /**
+     * 検索条件に一致する内容を取得する。
+     */
     public List<WeatherRegion> findRegions() throws IOException, InterruptedException {
         JsonNode response = fetch("00");
         if (!"prefecture".equals(response.path("view").asText())) {
@@ -73,6 +81,9 @@ public class JmaStationCatalogClient {
         return List.copyOf(regions.values());
     }
 
+    /**
+     * 検索条件に一致する内容を取得する。
+     */
     public List<WeatherStation> findStations(String regionId)
             throws IOException, InterruptedException {
         if (regionId == null || !regionId.matches("[0-9]{2}")) {
@@ -101,6 +112,9 @@ public class JmaStationCatalogClient {
         return List.copyOf(stations.values());
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private JsonNode fetch(String regionId) throws IOException, InterruptedException {
         String body = "pd=" + encode(regionId) + "&format=json";
         HttpRequest request = HttpRequest.newBuilder(stationUri)
@@ -121,6 +135,9 @@ public class JmaStationCatalogClient {
         return objectMapper.readTree(response.body());
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private String regionId(JsonNode value) {
         if (value.isNumber()) {
             return String.format(Locale.ROOT, "%02d", value.asInt());
@@ -128,7 +145,11 @@ public class JmaStationCatalogClient {
         return value.asText();
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 }
+

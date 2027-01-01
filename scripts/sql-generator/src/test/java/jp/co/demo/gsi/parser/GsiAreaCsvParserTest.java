@@ -19,37 +19,63 @@ class GsiAreaCsvParserTest {
 
     @Test
     void parsesPrefectureAndMunicipalityRowsButSkipsGroupTotals() throws Exception {
+        // 事前準備
+        // 実行
         String csv = sampleCsv();
 
         List<AreaRecord> records = parser.parse(
                 csv, SURVEY_DATE, "test-source", "https://example.test/area.pdf", "master");
 
+        // 検証
         assertEquals(4, records.size());
+        // 検証
         assertEquals("PREFECTURE", records.get(0).unitType());
+        // 検証
         assertEquals(2, records.get(0).prefectureCode());
+        // 検証
         assertEquals("青森県", records.get(0).unitName());
+        // 検証
         assertEquals("MUNICIPALITY", records.get(1).unitType());
+        // 検証
         assertEquals("青森市", records.get(1).unitName());
+        
+        // 検証
         assertEquals(1, records.get(2).prefectureCode());
+        
+        // 検証
         assertEquals("北海道", records.get(2).unitName());
+        
+        // 検証
         assertEquals("札幌市", records.get(3).unitName());
+        
+        // 検証
         assertEquals("（参考値）", records.get(3).areaNote());
     }
 
     @Test
     void detectsWhetherCsvContainsRequestedDate() throws Exception {
+        // 事前準備
+        
+        // 検証
         assertTrue(parser.containsSurveyDate(sampleCsv(), SURVEY_DATE));
+        
+        // 検証
         assertFalse(parser.containsSurveyDate(sampleCsv(), LocalDate.of(2026, 10, 1)));
     }
 
     @Test
     void failsForRowsWithMissingArea() {
+        // 事前準備
+        // 実行
         String csv = sampleCsv().replace("1121.26", "");
 
+        
+        // 検証
         assertThrows(IllegalArgumentException.class, () -> parser.parse(
                 csv, SURVEY_DATE, "test-source", "https://example.test/area.pdf", "master"));
     }
 
+    
     private String sampleCsv() {
         return """
                 全国都道府県市区町村別面積調,,,,,
@@ -67,3 +93,4 @@ class GsiAreaCsvParserTest {
                 """;
     }
 }
+

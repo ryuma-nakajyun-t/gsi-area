@@ -5,9 +5,9 @@ import java.util.List;
 /**
  * 登録済み気象データのページング結果。
  *
- * @param records 表示するデータ
+ * @param records    表示するデータ
  * @param pageNumber 1始まりの現在のページ番号
- * @param pageSize 1ページあたりの表示件数
+ * @param pageSize   1ページあたりの表示件数
  * @param totalCount 検索条件に一致する全件数
  * @param totalPages 総ページ数。結果が0件の場合も1
  */
@@ -58,3 +58,4 @@ public record WeatherDownloadPage(
         return Math.min(pageNumber * pageSize, totalCount);
     }
 }
+

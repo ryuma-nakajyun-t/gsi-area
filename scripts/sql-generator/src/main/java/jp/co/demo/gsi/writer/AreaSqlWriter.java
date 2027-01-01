@@ -53,6 +53,9 @@ public class AreaSqlWriter {
         Files.writeString(outputPath, generate(areas), StandardCharsets.UTF_8);
     }
 
+    /**
+     * Generates the result data.
+     */
     public String generate(List<AreaRecord> areas) {
         if (areas.isEmpty()) {
             throw new IllegalArgumentException("INSERT対象のデータがありません");
@@ -82,6 +85,9 @@ public class AreaSqlWriter {
         return sql.toString();
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private Map<String, AreaRecord> validateAndCollectLocalGovernments(List<AreaRecord> areas) {
         AreaRecord first = areas.get(0);
         Map<String, AreaRecord> localGovernments = new LinkedHashMap<>();
@@ -108,6 +114,9 @@ public class AreaSqlWriter {
         return localGovernments;
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private void appendBatchedInserts(
             StringBuilder sql,
             String insertColumns,
@@ -123,6 +132,9 @@ public class AreaSqlWriter {
         }
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private String toSurveyValues(AreaRecord area) {
         return "("
                 + quote(area.surveyDate().toString()) + ", "
@@ -131,6 +143,9 @@ public class AreaSqlWriter {
                 + ")";
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private String toLocalGovernmentValues(AreaRecord area) {
         return "("
                 + quote(area.localGovernmentCode()) + ", "
@@ -140,6 +155,9 @@ public class AreaSqlWriter {
                 + ")";
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private String toAreaValues(AreaRecord area) {
         return "("
                 + quote(area.localGovernmentCode()) + ", "
@@ -151,11 +169,18 @@ public class AreaSqlWriter {
                 + ")";
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private String nullableQuote(String value) {
         return value == null ? "NULL" : quote(value);
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private String quote(String value) {
         return "'" + value.replace("'", "''") + "'";
     }
 }
+

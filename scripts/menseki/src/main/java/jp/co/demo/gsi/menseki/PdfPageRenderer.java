@@ -10,11 +10,24 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 
+/**
+ * PDFを指定DPIのRGB PNGへレンダリングし、Windows OCRへ渡せる画像を生成する。
+ */
 public final class PdfPageRenderer {
 
+    /**
+     * インスタンス生成を許可しないユーティリティコンストラクター。
+     */
     private PdfPageRenderer() {
     }
 
+    /**
+     * PDFの指定ページ範囲をPNG画像へレンダリングする。
+     *
+     * @param args PDFパス、出出力ディレクトリ、DPI、任意の開始・終了ページ
+     * @throws IOException PDFの読み込みまたはPNGへの書き込みに失敗した場合
+     * @throws IllegalArgumentException 引数、DPI、またはページ範囲が不正な場合
+     */
     public static void main(String[] args) throws IOException {
         if (args.length != 3 && args.length != 5) {
             throw new IllegalArgumentException(

@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>操作ログ</title>
-    <link rel="stylesheet" th:href="@{/generator.css}">
-    <link rel="stylesheet" th:href="@{/system.css}">
+    <link rel="stylesheet" th:href="@{/common/generator.css}">
+    <link rel="stylesheet" th:href="@{/common/system.css}">
 </head>
 
 <body class="gsi-system-page">
@@ -20,8 +20,7 @@
             </div>
         </header>
 
-        <div class="error notice" role="alert" th:each="warning : ${logPage.warnings}"
-            th:text="${warning}"></div>
+        <div class="error notice" role="alert" th:each="warning : ${logPage.warnings}" th:text="${warning}"></div>
 
         <section class="panel filter-panel" aria-labelledby="filter-title">
             <div class="section-heading">
@@ -35,7 +34,9 @@
                     <label for="system">システム</label>
                     <select id="system" name="system">
                         <option value="all" th:selected="${logPage.systemFilter == 'all'}">すべて</option>
+                        <option value="area" th:selected="${logPage.systemFilter == 'area'}">面積SQL</option>
                         <option value="isj" th:selected="${logPage.systemFilter == 'isj'}">位置参照情報</option>
+                        <option value="n03" th:selected="${logPage.systemFilter == 'n03'}">行政区域図</option>
                         <option value="weather" th:selected="${logPage.systemFilter == 'weather'}">気象データ</option>
                     </select>
                 </div>
@@ -80,7 +81,8 @@
                     <tbody>
                         <tr th:each="entry : ${logPage.entries}">
                             <td class="log-date"
-                                th:text="${entry.occurredAt != null ? #temporals.format(entry.occurredAt, 'yyyy/MM/dd HH:mm:ss') : '日時不明'}"></td>
+                                th:text="${entry.occurredAt != null ? #temporals.format(entry.occurredAt, 'yyyy/MM/dd HH:mm:ss') : '日時不明'}">
+                            </td>
                             <td th:text="${entry.systemLabel}"></td>
                             <td th:text="${entry.action}"></td>
                             <td>
@@ -89,9 +91,11 @@
                                     th:text="${entry.statusLabel}"></span>
                             </td>
                             <td class="break-word" th:text="${entry.detail}"></td>
-                            <td class="break-word log-file" th:text="${entry.fileName != null ? entry.fileName : '—'}"></td>
+                            <td class="break-word log-file" th:text="${entry.fileName != null ? entry.fileName : '—'}">
+                            </td>
                             <td class="break-word error-cell"
-                                th:text="${entry.errorMessage != null and !#strings.isEmpty(entry.errorMessage) ? entry.errorMessage : '—'}"></td>
+                                th:text="${entry.errorMessage != null and !#strings.isEmpty(entry.errorMessage) ? entry.errorMessage : '—'}">
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -117,7 +121,7 @@
         </section>
 
         <p class="operations-note">
-            各システムの直近100件を参照します。気象データはDB登録済みの履歴のみで、取得失敗の履歴は現在保存されていません。
+            外部システムからの取得は直近500件をアプリ起動中に保持します。再起動後は消えます。位置参照情報と気象DBの登録履歴はDBから参照します。
         </p>
     </main>
 </body>

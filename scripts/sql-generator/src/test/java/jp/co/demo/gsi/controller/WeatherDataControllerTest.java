@@ -38,15 +38,21 @@ class WeatherDataControllerTest {
 
     @Test
     void showsTheWeatherDownloadForm() throws Exception {
+        // 事前準備
+        // 実行
         mockMvc.perform(get("/weather"))
+                // 検証
                 .andExpect(status().isOk())
+                // 検証
                 .andExpect(view().name("weather"))
+                // 検証
                 .andExpect(content().string(
                         org.hamcrest.Matchers.containsString("東京の過去の気象データ")));
     }
 
     @Test
     void downloadsTheGeneratedArchive() throws Exception {
+        // 事前準備
         byte[] zip = new byte[] { 'P', 'K', 3, 4 };
         WeatherDownloadForm form = new WeatherDownloadForm();
         form.setStartDate(LocalDate.of(1875, 6, 1));
@@ -62,29 +68,40 @@ class WeatherDataControllerTest {
                         .param("startDate", "1875-06-01")
                         .param("endDate", "2026-12-11")
                         .param("elementCodes", "201", "202", "203", "101", "401", "301", "302", "304", "305"))
+                // 検証
                 .andExpect(status().isOk())
+                // 検証
                 .andExpect(content().contentType(MediaType.parseMediaType("application/zip")))
+                // 検証
                 .andExpect(header().string(
                         "Content-Disposition",
                         org.hamcrest.Matchers.containsString("tokyo_weather_18750601_20261211.zip")))
+                // 検証
                 .andExpect(header().string("X-JMA-Request-Count", "4"))
+                // 検証
                 .andExpect(content().bytes(zip));
     }
 
     @Test
     void rejectsInvalidDateRangesBeforeDownloading() throws Exception {
+        // 事前準備
+        // 実行
         mockMvc.perform(post("/weather/download")
                         .param("startDate", "2026-12-11")
                         .param("endDate", "2026-12-10")
                         .param("elementCodes", "201"))
+                // 検証
                 .andExpect(status().isBadRequest())
+                // 検証
                 .andExpect(view().name("weather"))
+                // 検証
                 .andExpect(content().string(
                         org.hamcrest.Matchers.containsString("開始日は終了日以前にしてください")));
     }
 
     @Test
     void registersTheTokyoDownloadInMySql() throws Exception {
+        // 事前準備
         when(downloadService.download(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new WeatherDownload(
                         "tokyo_weather_20250101_20250102.csv",
@@ -92,15 +109,20 @@ class WeatherDataControllerTest {
                         "csv".getBytes(java.nio.charset.StandardCharsets.UTF_8),
                         1));
 
+        // 実行
         mockMvc.perform(post("/weather/import")
                         .param("startDate", "2025-01-01")
                         .param("endDate", "2025-01-02")
                         .param("elementCodes", "201", "101"))
+                // 検証
                 .andExpect(status().isOk())
+                // 検証
                 .andExpect(view().name("weather"))
+                // 検証
                 .andExpect(content().string(
                         org.hamcrest.Matchers.containsString("DBへ登録しました")));
 
+        // 検証
         verify(csvRepository).upsert(
                 org.mockito.ArgumentMatchers.eq(new WeatherStation("s47662", "東京", "44")),
                 org.mockito.ArgumentMatchers.eq(LocalDate.of(2025, 1, 1)),
@@ -109,3 +131,4 @@ class WeatherDataControllerTest {
                 org.mockito.ArgumentMatchers.any(WeatherDownload.class));
     }
 }
+

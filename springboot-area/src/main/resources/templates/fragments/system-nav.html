@@ -9,6 +9,7 @@
         </a>
         <nav class="gsi-system-nav" aria-label="メインメニュー">
             <a th:href="@{/}">ホーム</a>
+            <a th:href="@{/pref}">都道府県代表地点</a>
             <a th:href="@{/isj}">位置参照データ</a>
             <a th:href="@{/map}">行政区域図</a>
             <span class="gsi-nav-heading">面積</span>
@@ -28,7 +29,7 @@
                 <p id="navigation-loading-message">画面を読み込んでいます...</p>
             </div>
         </dialog>
-        <script defer th:src="@{/navigation-loading.js}"></script>
+        <script defer th:src="@{/common/navigation-loading.js}"></script>
     </aside>
 </body>
 

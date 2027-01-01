@@ -15,6 +15,9 @@ public class NationalWeatherService {
     private final WeatherDataDownloadService downloadService;
     private final WeatherCsvRepository csvRepository;
 
+    /**
+     * インスタンスを初期化する。
+     */
     public NationalWeatherService(
             JmaStationCatalogClient stationCatalogClient,
             WeatherDataDownloadService downloadService,
@@ -24,15 +27,24 @@ public class NationalWeatherService {
         this.csvRepository = csvRepository;
     }
 
+    /**
+     * 検索条件に一致する内容を取得する。
+     */
     public List<WeatherRegion> findRegions() throws IOException, InterruptedException {
         return stationCatalogClient.findRegions();
     }
 
+    /**
+     * 検索条件に一致する内容を取得する。
+     */
     public List<WeatherStation> findStations(String regionId)
             throws IOException, InterruptedException {
         return stationCatalogClient.findStations(regionId);
     }
 
+    /**
+     * 対象データをダウンロードする。
+     */
     public WeatherDownload download(
             WeatherDownloadForm form,
             String regionId,
@@ -41,6 +53,9 @@ public class NationalWeatherService {
         return downloadService.download(form, station.id());
     }
 
+    /**
+     * Imports the target data.
+     */
     public WeatherDownload importToDatabase(
             WeatherDownloadForm form,
             String regionId,
@@ -57,6 +72,9 @@ public class NationalWeatherService {
         return download;
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private WeatherStation requireStation(String regionId, String stationId)
             throws IOException, InterruptedException {
         if (stationId == null || !stationId.matches("[a-zA-Z][0-9]{4,5}")) {
@@ -69,3 +87,4 @@ public class NationalWeatherService {
                         "選択した観測所は地域一覧にありません。地域から選び直してください"));
     }
 }
+

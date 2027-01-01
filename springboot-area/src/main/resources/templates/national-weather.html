@@ -5,9 +5,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>気象データ取得</title>
-    <link rel="stylesheet" th:href="@{/generator.css}">
-    <link rel="stylesheet" th:href="@{/system.css}">
-    <script defer th:src="@{/national-weather.js(v=1)}"></script>
+    <link rel="stylesheet" th:href="@{/common/generator.css}">
+    <link rel="stylesheet" th:href="@{/common/system.css}">
+    <script defer th:src="@{/weather/national-weather.js(v=1)}"></script>
 </head>
 
 <body class="gsi-system-page">
@@ -16,7 +16,7 @@
         <p><a th:href="@{/weather/operations}">運用状況を見る</a></p>
         <p><a th:href="@{/weather/downloads}">登録済み気象データを見る</a></p>
         <h1>気象データ取得</h1>
-        <p>東京を含む全国の観測所を選び、日別データのCSV/ZIPを取得またはMySQLへ保存します。初期選択は東京です。</p>
+        <p>東京を含む全国の観測所を選び、日別データのCSV/ZIPを取得します。初期選択は東京です。</p>
 
         <section class="panel">
             <form method="post" th:action="@{/weather/national/download}" th:object="${form}">
@@ -64,23 +64,18 @@
                     <button type="submit" th:formaction="@{/weather/national/download}">
                         CSVをダウンロード
                     </button>
-                    <button type="submit" th:formaction="@{/weather/national/import}">
-                        MySQLに登録
-                    </button>
                 </div>
             </form>
         </section>
 
         <p class="success" role="status" th:if="${successMessage}" th:text="${successMessage}"></p>
         <p class="error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+        <p class="success" role="status" th:if="${uploadSuccessMessage}" th:text="${uploadSuccessMessage}"></p>
+        <p class="error" role="alert" th:if="${uploadErrorMessage}" th:text="${uploadErrorMessage}"></p>
         <ul class="note">
             <li>気象庁の地域一覧にある日本国内の観測所を選べます。南極は対象外です。</li>
             <li>観測所や気象項目によってデータの開始時期が異なります。</li>
             <li>観測所ごとに取得します。期間が40年を超える場合、個別CSVをZIPにまとめます。</li>
-            <li>DB登録には MySQL の <code>prefdb</code> と <code>database/03_create_tbl_jma_weather_download.sql</code> が必要です。
-            </li>
-            <li>接続設定は <code>WEATHER_DB_URL</code>、<code>WEATHER_DB_USERNAME</code>、<code>WEATHER_DB_PASSWORD</code>
-                環境変数で指定します。</li>
         </ul>
     </main>
 </body>

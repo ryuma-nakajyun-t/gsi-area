@@ -18,19 +18,32 @@ public class SqlGenerationForm {
     @Size(max = 50, message = "登録者名は50文字以内で入力してください")
     private String userName = "master";
 
+    /**
+     * Retrieves the requested content.
+     */
     public LocalDate getSurveyDate() {
         return surveyDate;
     }
 
+    /**
+     * 指定された値を設定する。
+     */
     public void setSurveyDate(LocalDate surveyDate) {
         this.surveyDate = surveyDate;
     }
 
+    /**
+     * Retrieves the requested content.
+     */
     public String getUserName() {
         return userName;
     }
 
+    /**
+     * 指定された値を設定する。
+     */
     public void setUserName(String userName) {
         this.userName = userName;
     }
 }
+

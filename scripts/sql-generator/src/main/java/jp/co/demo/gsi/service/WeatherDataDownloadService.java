@@ -24,27 +24,48 @@ public class WeatherDataDownloadService {
 
     private final JmaObsdlClient jmaObsdlClient;
 
+    /**
+     * インスタンスを初期化する。
+     */
     public WeatherDataDownloadService(JmaObsdlClient jmaObsdlClient) {
         this.jmaObsdlClient = jmaObsdlClient;
     }
 
+    /**
+     * 対象データをダウンロードする。
+     */
     public WeatherDownload download(WeatherDownloadForm form)
             throws IOException, InterruptedException {
+        /**
+         * 対象データをダウンロードする。
+         */
         return download(form, JmaObsdlClient.TOKYO_STATION_NUMBER, "tokyo_weather");
     }
 
+    /**
+     * 対象データをダウンロードする。
+     */
     public WeatherDownload download(WeatherDownloadForm form, String stationNumber)
             throws IOException, InterruptedException {
         if (stationNumber == null || !stationNumber.matches("[a-zA-Z][0-9]{4,5}")) {
             throw new IllegalArgumentException("観測所を選択してください");
         }
+        /**
+         * 対象データをダウンロードする。
+         */
         return download(form, stationNumber, "jma_weather_" + stationNumber);
     }
 
+    /**
+     * 対象データをダウンロードする。
+     */
     private WeatherDownload download(
             WeatherDownloadForm form,
             String stationNumber,
             String filePrefix) throws IOException, InterruptedException {
+        /**
+         * 指定処理を実行する。
+         */
         validate(form);
         List<String> elementCodes = List.copyOf(form.getElementCodes());
         List<DateRange> ranges = splitIntoRanges(form.getStartDate(), form.getEndDate());
@@ -73,10 +94,16 @@ public class WeatherDataDownloadService {
                 filePrefix + "_" + form.getStartDate().format(FILE_DATE)
                         + "_" + form.getEndDate().format(FILE_DATE) + ".zip",
                 "application/zip",
+                /**
+                 * 対象データを生成する。
+                 */
                 createZip(csvParts, filePrefix),
                 csvParts.size());
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private void validate(WeatherDownloadForm form) {
         if (form.getStartDate() == null || form.getEndDate() == null) {
             throw new IllegalArgumentException("開始日と終了日を入力してください");
@@ -99,6 +126,9 @@ public class WeatherDataDownloadService {
         }
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private List<DateRange> splitIntoRanges(LocalDate startDate, LocalDate endDate) {
         List<DateRange> ranges = new ArrayList<>();
         LocalDate currentStart = startDate;
@@ -113,8 +143,14 @@ public class WeatherDataDownloadService {
         return ranges;
     }
 
+    /**
+     * 対象データを生成する。
+     */
     private byte[] createZip(List<CsvPart> csvParts, String filePrefix) throws IOException {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        /**
+         * リソースを確保し、処理後に解放する。
+         */
         try (ZipOutputStream zip = new ZipOutputStream(buffer, StandardCharsets.UTF_8)) {
             for (CsvPart part : csvParts) {
                 zip.putNextEntry(new ZipEntry(fileName(filePrefix, part.range(), "csv")));
@@ -125,14 +161,24 @@ public class WeatherDataDownloadService {
         return buffer.toByteArray();
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private String fileName(String prefix, DateRange range, String extension) {
         return prefix + "_" + range.start().format(FILE_DATE)
                 + "_" + range.end().format(FILE_DATE) + "." + extension;
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private record DateRange(LocalDate start, LocalDate end) {
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private record CsvPart(DateRange range, byte[] content) {
     }
 }
+

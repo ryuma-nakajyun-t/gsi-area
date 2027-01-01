@@ -24,6 +24,7 @@ class JmaObsdlClientTest {
     private String requestBody;
     private JmaObsdlClient client;
 
+    // 事前準備
     @BeforeEach
     void startStubServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -44,6 +45,7 @@ class JmaObsdlClientTest {
                         + "/risk/obsdl/show/table"));
     }
 
+    // 後始末
     @AfterEach
     void stopStubServer() {
         server.stop(0);
@@ -51,38 +53,54 @@ class JmaObsdlClientTest {
 
     @Test
     void postsJmaRequestParametersAndReturnsCsvBytes() throws Exception {
+        // 事前準備
         byte[] csv = client.downloadCsv(
                 LocalDate.of(2025, 1, 1),
                 LocalDate.of(2026, 12, 11),
                 java.util.List.of("201", "101"));
 
+        // 検証
         assertEquals("csv-data", new String(csv, StandardCharsets.UTF_8));
         Map<String, String> parameters = Arrays.stream(requestBody.split("&"))
                 .map(pair -> pair.split("=", 2))
                 .collect(Collectors.toMap(
                         pair -> URLDecoder.decode(pair[0], StandardCharsets.UTF_8),
                         pair -> URLDecoder.decode(pair[1], StandardCharsets.UTF_8)));
+        
+        // 検証
         assertEquals("[\"s47662\"]", parameters.get("stationNumList"));
+        
+        // 検証
         assertEquals("[\"2025\",\"2026\",\"1\",\"12\",\"1\",\"11\"]",
                 parameters.get("ymdList"));
+        
+        // 検証
         assertEquals("[[\"201\",\"\"],[\"101\",\"\"]]", parameters.get("elementNumList"));
+        
+        // 検証
         assertEquals("{\"list\":[\"obs\"],\"nyear\":0}", parameters.get("option"));
+        
+        // 検証
         assertEquals("true", parameters.get("downloadFlag"));
     }
 
     @Test
     void postsTheRequestedStationForNationalDownloads() throws Exception {
+        // 事前準備
         client.downloadCsv(
                 "a0024",
                 LocalDate.of(2025, 1, 1),
                 LocalDate.of(2025, 1, 2),
                 java.util.List.of("201"));
 
+        // 実行
         Map<String, String> parameters = Arrays.stream(requestBody.split("&"))
                 .map(pair -> pair.split("=", 2))
                 .collect(Collectors.toMap(
                         pair -> URLDecoder.decode(pair[0], StandardCharsets.UTF_8),
                         pair -> URLDecoder.decode(pair[1], StandardCharsets.UTF_8)));
+        // 検証
         assertEquals("[\"a0024\"]", parameters.get("stationNumList"));
     }
 }
+

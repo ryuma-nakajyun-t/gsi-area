@@ -1,6 +1,6 @@
 # GSI Area
 
-国土地理院の面積・位置参照・行政区域データと気象データを扱う統合Webシステムです。
+国土地理院の都道府県座標・面積・位置参照・行政区域データと気象データを扱う統合Webシステムです。
 
 ## プロジェクト構成
 
@@ -15,6 +15,33 @@
 Webシステムは `springboot-area/` から起動します。以前別アプリだった面積SQL生成・気象データ画面もここに統合されています。
 `scripts/sql-generator/` には統合前の実装とSQL資材を残しています。ダウンロードデータや生成物はアプリのソースと分離しています。
 
+### アプリ内部の構成
+
+Javaコードは業務機能ごとにまとめ、`area` と GSI関連機能は `jp.co.demo.gsi` 配下に配置しています。
+
+```text
+src/main/java/jp/co/demo/
+├── AreaApplication.java
+├── common/                 # 共通設定、ホーム画面
+└── gsi/
+    ├── area/               # 面積、面積SQL生成、都道府県座標
+    ├── isj/                # 位置参照情報
+    ├── n03/                # 行政区域
+    ├── operations/         # 操作履歴
+    └── weather/             # 気象データ
+```
+
+画面資材は共通分と機能別に分けています。
+
+```text
+src/main/resources/static/
+├── common/                 # 共通CSS、画面遷移処理
+├── area/                   # 都道府県座標画面
+├── isj/
+├── n03/
+└── weather/
+```
+
 ## 前提環境
 
 - Java 21、Apache Maven
@@ -27,12 +54,12 @@ Webシステムは `springboot-area/` から起動します。以前別アプリ
 国土地理院の掲載ページから、昭和63年以降の面積調本編PDFと掲載されている概要PDFをダウンロードできます。PDFは `scripts/menseki/data/menseki-pdf/` に保存されます。既に有効なPDFは再ダウンロードしません。
 
 ```powershell
-Set-Location C:\git\gsi-area
-.\scripts\menseki\download-historical-pdfs.ps1 -ListOnly
-.\scripts\menseki\download-historical-pdfs.ps1
+Set-Location C:\git\gsi-area\scripts\menseki
+mvn -q compile exec:java "-Dexec.mainClass=jp.co.demo.gsi.menseki.HistoricalPdfDownloader" "-Dexec.args=--list-only"
+mvn -q compile exec:java "-Dexec.mainClass=jp.co.demo.gsi.menseki.HistoricalPdfDownloader"
 ```
 
-出力先を変更する場合は `-OutputDirectory` を指定してください。取得元は [国土地理院「過去の面積調（昭和63年以降）」](https://www.gsi.go.jp/KOKUJYOHO/OLD-MENCHO-title.htm) です。
+保存先を指定する場合は、`-Dexec.args=<保存先>` を指定してください。取得元は [国土地理院「過去の面積調（昭和63年以降）」](https://www.gsi.go.jp/KOKUJYOHO/OLD-MENCHO-title.htm) です。
 
 PDFから過去データのSQLを生成する場合は、面積調本編PDFを取得したあとに実行します。
 文字データのないPDF（昭和平成期の一部）はWindowsの日本語OCRで読み取り、
@@ -41,8 +68,8 @@ PDFの日付・自治体コード・面積を検証してからSQLを出力し�
 抽出データを原本PDFと照合してください。読み取れない面積がある場合、SQL生成は停止します。
 
 ```powershell
-Set-Location C:\git\gsi-area
-.\scripts\menseki\generate-historical-import.ps1
+Set-Location C:\git\gsi-area\scripts\menseki
+mvn -q compile exec:java "-Dexec.mainClass=jp.co.demo.gsi.menseki.HistoricalMensekiImport"
 ```
 
 生成した `springboot-area\database\03_import_historical_area.sql` は、
@@ -95,6 +122,7 @@ $env:WEATHER_DB_PASSWORD = "MySQLに設定したパスワード"
 統合アプリの共通メニューから、次の画面を利用できます。
 
 - `/` — 統合ホーム
+- `/pref` — 都道府県代表地点と座標（旧URL `/index` でも表示）
 - `/isj` — 位置参照情報の取得・登録・検索
 - `/areas` — 都道府県・市区町村の面積一覧と詳細
 - `/areas.csv` — 面積一覧のCSVダウンロード
@@ -226,7 +254,9 @@ Copy-Item -LiteralPath 'C:\git\gsi-area\scripts\sql-generator\output\insert_tbl_
 
 取得元: <https://nlftp.mlit.go.jp/cgi-bin/isj/dls/_choose_method.cgi>
 
-## 気象データ
+## 気象データ取得
+
+気象データ登録機能と一覧表示
 
 `/weather/national` で気象庁の地域・観測所を選んで日別データを取得します。
 東京を初期選択し、同じ画面から全国の観測所へ切り替えられます。
@@ -318,7 +348,14 @@ Java 21とMySQL 8.4がインストール済みで、GML一式を `scripts/n03/da
 スクリプトはJavaのストリームXML解析とXPathで属性を読み、GMLの曲線・面参照からMySQL用の空間データを生成します。パスワードはプロンプトで非表示入力します。MySQLが無効と判定する形状は自動修復せず、件数を警告・報告します。
 
 既存テーブルがある場合は `-ReplaceExisting` が必要です。旧テーブルは `*_shp_backup` 名へ退避し、検証が済むまで削除しません。
-従来のSHP方式スクリプト [import-n03.ps1](scripts/n03/shp/import-n03.ps1) は、今回のGML再構成には使用しません。
+従来のSHP方式はJava版 [N03ShapefileImporter.java](scripts/n03/shp/N03ShapefileImporter.java) に移行します。
+
+```powershell
+Set-Location C:\git\gsi-area
+$env:MYSQL_PWD = Read-Host "MySQL root password"
+java -encoding UTF-8 scripts/n03/shp/N03ShapefileImporter.java --test-only
+java -encoding UTF-8 scripts/n03/shp/N03ShapefileImporter.java
+```
 
 Java APIのJavadoc:
 [N03GmlExporter.html](scripts/n03/gml/docs/javadoc/jp/gsi/area/n03/N03GmlExporter.html)

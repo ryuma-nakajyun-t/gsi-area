@@ -33,6 +33,7 @@ class WeatherOperationsControllerTest {
 
     @Test
     void showsDatabaseStatusMetricsAndRecentDownloads() throws Exception {
+        // 事前準備
         when(csvRepository.findOperationsSummary())
                 .thenReturn(new WeatherOperationsSummary(
                         1,
@@ -41,19 +42,28 @@ class WeatherOperationsControllerTest {
         when(csvRepository.findPage("", null, null, 1, 20))
                 .thenReturn(new WeatherDownloadPage(List.of(sampleRecord()), 1, 20, 1, 1));
 
+        // 実行
         mockMvc.perform(get("/weather/operations"))
+                // 検証
                 .andExpect(status().isOk())
+                // 検証
                 .andExpect(view().name("weather-operations"))
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("接続正常")))
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("登録ファイル数")))
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("2025/01/03 10:30")))
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("東京")))
+                // 検証
                 .andExpect(content().string(
                         org.hamcrest.Matchers.containsString("/weather/downloads/detail?")));
     }
 
     @Test
     void preservesFiltersAndShowsPagination() throws Exception {
+        // 事前準備
         LocalDate periodStart = LocalDate.of(2025, 1, 1);
         LocalDate periodEnd = LocalDate.of(2025, 1, 31);
         when(csvRepository.findOperationsSummary())
@@ -66,41 +76,61 @@ class WeatherOperationsControllerTest {
                         .param("periodStart", "2025-01-01")
                         .param("periodEnd", "2025-01-31")
                         .param("page", "2"))
+                // 検証
                 .andExpect(status().isOk())
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("2")))
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("page=3")))
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("stationQuery")));
 
+        
+        // 検証
         verify(csvRepository).findPage("東京", periodStart, periodEnd, 2, 20);
     }
 
     @Test
     void rejectsAnInvalidFilterPeriod() throws Exception {
+        // 事前準備
+        // 実行
         mockMvc.perform(get("/weather/operations")
                         .param("periodStart", "2025-02-01")
                         .param("periodEnd", "2025-01-01"))
+                // 検証
                 .andExpect(status().isBadRequest())
+                // 検証
                 .andExpect(view().name("weather-operations"))
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
                         "開始日は終了日以前にしてください")));
 
+        
         verifyNoInteractions(csvRepository);
     }
 
     @Test
     void showsUnavailableDatabaseConfiguration() throws Exception {
+        // 事前準備
         when(csvRepository.findOperationsSummary())
                 .thenThrow(new IllegalStateException(
                         "WEATHER_DB_URL と WEATHER_DB_USERNAME を設定してください"));
 
+        // 実行
         mockMvc.perform(get("/weather/operations"))
+                // 検証
                 .andExpect(status().isServiceUnavailable())
+                // 検証
                 .andExpect(view().name("weather-operations"))
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("設定未完了")))
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("確認できず")))
+                // 検証
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("WEATHER_DB_URL")));
     }
 
+    
     private WeatherDownloadRecord sampleRecord() {
         return new WeatherDownloadRecord(
                 "s47662",
@@ -115,3 +145,4 @@ class WeatherOperationsControllerTest {
                 2048);
     }
 }
+

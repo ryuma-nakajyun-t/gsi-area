@@ -30,39 +30,67 @@ public class WeatherDownloadForm {
             .collect(ArrayList::new, ArrayList::add, ArrayList::addAll);
 
     @AssertTrue(message = "開始日は終了日以前にしてください")
+    /**
+     * 指定処理を実行する。
+     */
     public boolean isDateRangeValid() {
         return startDate == null || endDate == null || !startDate.isAfter(endDate);
     }
 
+    /**
+     * Retrieves the requested content.
+     */
     public LocalDate getStartDate() {
         return startDate;
     }
 
+    /**
+     * 指定された値を設定する。
+     */
     public void setStartDate(LocalDate startDate) {
         this.startDate = startDate;
     }
 
+    /**
+     * Retrieves the requested content.
+     */
     public LocalDate getEndDate() {
         return endDate;
     }
 
+    /**
+     * 指定された値を設定する。
+     */
     public void setEndDate(LocalDate endDate) {
         this.endDate = endDate;
     }
 
+    /**
+     * Retrieves the requested content.
+     */
     public List<String> getElementCodes() {
         return elementCodes;
     }
 
+    /**
+     * 指定された値を設定する。
+     */
     public void setElementCodes(List<String> elementCodes) {
         this.elementCodes = elementCodes;
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     public static LocalDate earliestTokyoData() {
         return EARLIEST_TOKYO_DATA;
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     public static LocalDate latestAvailableDate() {
         return LocalDate.now(JAPAN_TIME).minusDays(1);
     }
 }
+

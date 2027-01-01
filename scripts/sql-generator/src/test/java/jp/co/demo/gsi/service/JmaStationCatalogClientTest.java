@@ -23,6 +23,7 @@ class JmaStationCatalogClientTest {
     private String requestBody;
     private JmaStationCatalogClient client;
 
+    // 事前準備
     @BeforeEach
     void startStubServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -54,10 +55,12 @@ class JmaStationCatalogClientTest {
         server.start();
         client = new JmaStationCatalogClient(
                 HttpClient.newHttpClient(),
+                
                 new ObjectMapper(),
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/stations"));
     }
 
+    // 後始末
     @AfterEach
     void stopStubServer() {
         server.stop(0);
@@ -65,19 +68,28 @@ class JmaStationCatalogClientTest {
 
     @Test
     void returnsNationalRegionsWithoutAntarctica() throws Exception {
+        // 事前準備
+        
+        // 検証
         assertEquals(
                 List.of(new WeatherRegion("11", "宗谷")),
                 client.findRegions());
+        
+        // 検証
         assertEquals("pd=00&format=json", requestBody);
     }
 
     @Test
     void returnsEachActiveStationOnce() throws Exception {
+        // 事前準備
+        // 検証
         assertEquals(
                 List.of(
                         new WeatherStation("s47401", "稚内", "11"),
                         new WeatherStation("a0024", "天塩", "11")),
                 client.findStations("11"));
+        // 検証
         assertEquals("pd=11&format=json", requestBody);
     }
 }
+

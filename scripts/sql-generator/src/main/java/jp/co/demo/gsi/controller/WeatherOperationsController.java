@@ -40,10 +40,10 @@ public class WeatherOperationsController {
      * DB状態、登録件数、最終登録情報と絞り込み済みの一覧を表示する。
      *
      * @param stationQuery 観測所名またはコードの検索文字列
-     * @param periodStart 検索対象期間の開始日
-     * @param periodEnd 検索対象期間の終了日
-     * @param page 1始まりのページ番号
-     * @param model テンプレートに渡す画面データ
+     * @param periodStart  検索対象期間の開始日
+     * @param periodEnd    検索対象期間の終了日
+     * @param page         1始まりのページ番号
+     * @param model        テンプレートに渡す画面データ
      * @return 運用ダッシュボードまたはエラー表示
      */
     @GetMapping("/weather/operations")
@@ -74,9 +74,15 @@ public class WeatherOperationsController {
             model.addAttribute("databaseStatus", "接続正常");
             model.addAttribute("summary", summary);
             model.addAttribute("resultPage", downloads);
+            /**
+             * 対象要素を追加する。
+             */
             addFilters(model, stationQuery, periodStart, periodEnd);
             return "weather-operations";
         } catch (IllegalStateException exception) {
+            /**
+             * 指定処理を実行する。
+             */
             return errorPage(
                     HttpStatus.SERVICE_UNAVAILABLE,
                     exception.getMessage(),
@@ -99,12 +105,12 @@ public class WeatherOperationsController {
     /**
      * エラー状態を含む運用ダッシュボードを生成する。
      *
-     * @param status HTTPステータス
-     * @param message 画面に表示するエラー内容
+     * @param status         HTTPステータス
+     * @param message        画面に表示するエラー内容
      * @param databaseStatus 画面に表示するDB状態
-     * @param stationQuery 再表示する観測所検索文字列
-     * @param periodStart 再表示する検索期間の開始日
-     * @param periodEnd 再表示する検索期間の終了日
+     * @param stationQuery   再表示する観測所検索文字列
+     * @param periodStart    再表示する検索期間の開始日
+     * @param periodEnd      再表示する検索期間の終了日
      * @return エラー情報を設定したダッシュボード
      */
     private ModelAndView errorPage(
@@ -124,10 +130,10 @@ public class WeatherOperationsController {
     /**
      * 通常のMVCモデルに検索条件を追加する。
      *
-     * @param model 条件を追加するMVCモデル
+     * @param model        条件を追加するMVCモデル
      * @param stationQuery 観測所検索文字列
-     * @param periodStart 検索期間の開始日
-     * @param periodEnd 検索期間の終了日
+     * @param periodStart  検索期間の開始日
+     * @param periodEnd    検索期間の終了日
      */
     private void addFilters(
             Model model,
@@ -144,8 +150,8 @@ public class WeatherOperationsController {
      *
      * @param modelAndView 条件を追加するエラー画面
      * @param stationQuery 観測所検索文字列
-     * @param periodStart 検索期間の開始日
-     * @param periodEnd 検索期間の終了日
+     * @param periodStart  検索期間の開始日
+     * @param periodEnd    検索期間の終了日
      */
     private void addFilters(
             ModelAndView modelAndView,
@@ -157,3 +163,4 @@ public class WeatherOperationsController {
         modelAndView.addObject("periodEnd", periodEnd);
     }
 }
+

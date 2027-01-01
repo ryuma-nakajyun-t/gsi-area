@@ -16,3 +16,4 @@ public class AreaApplication {
         SpringApplication.run(AreaApplication.class, args);
     }
 }
+

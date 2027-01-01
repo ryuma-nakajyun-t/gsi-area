@@ -47,16 +47,22 @@ import org.w3c.dom.NodeList;
  */
 public final class N03GmlExporter {
     private static final String GML_NS = "http://www.opengis.net/gml/3.2";
+
     private static final String XLINK_NS = "http://www.w3.org/1999/xlink";
+
     private static final String XMLNS_NS = XMLConstants.XMLNS_ATTRIBUTE_NS_URI;
 
     private final Map<String, Curve> curves = new HashMap<>();
+
     private final Map<String, Surface> surfaces = new HashMap<>();
     private final List<XPathExpression> fieldExpressions = new ArrayList<>();
     private final XPathExpression boundsExpression;
     private final DocumentBuilder documentBuilder;
     private long aliasReferences;
 
+    /**
+     * インスタンスを初期化する。
+     */
     private N03GmlExporter() throws Exception {
         DocumentBuilderFactory documentFactory = DocumentBuilderFactory.newInstance();
         documentFactory.setNamespaceAware(true);
@@ -95,6 +101,9 @@ public final class N03GmlExporter {
         final boolean interior;
         final List<String> curveIds = new ArrayList<>();
 
+        /**
+         * インスタンスを初期化する。
+         */
         RingRef(boolean interior) {
             this.interior = interior;
         }
@@ -114,6 +123,9 @@ public final class N03GmlExporter {
         long maxRows = Long.MAX_VALUE;
     }
 
+    /**
+     * 入力データを解析する。
+     */
     private static Options parseArguments(String[] args) {
         Options options = new Options();
         for (int i = 0; i < args.length; i++) {
@@ -149,11 +161,17 @@ public final class N03GmlExporter {
         return options;
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private static String attribute(
             XMLStreamReader reader, String namespace, String name) {
         return reader.getAttributeValue(namespace, name);
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private static void skipElement(XMLStreamReader reader) throws Exception {
         int depth = 1;
         while (depth > 0 && reader.hasNext()) {
@@ -169,6 +187,9 @@ public final class N03GmlExporter {
         }
     }
 
+    /**
+     * 入力データを解析する。
+     */
     private static double[] parseCoordinates(String text) {
         StringTokenizer tokens = new StringTokenizer(text);
         int count = tokens.countTokens();
@@ -183,6 +204,9 @@ public final class N03GmlExporter {
         return coordinates;
     }
 
+    /**
+     * 入力データを読み込む。
+     */
     private void readCurve(XMLStreamReader reader) throws Exception {
         String id = attribute(reader, GML_NS, "id");
         if (id == null || id.isEmpty()) {
@@ -209,6 +233,9 @@ public final class N03GmlExporter {
         }
     }
 
+    /**
+     * 入力データを読み込む。
+     */
     private static RingRef readRing(
             XMLStreamReader reader, boolean interior) throws Exception {
         RingRef ring = new RingRef(interior);
@@ -221,6 +248,9 @@ public final class N03GmlExporter {
                 String href = attribute(reader, XLINK_NS, "href");
                 if (href != null && !href.isEmpty()) {
                     ring.curveIds.add(href);
+                    /**
+                     * 指定処理を実行する。
+                     */
                     skipElement(reader);
                 }
             } else if (event == XMLStreamConstants.END_ELEMENT
@@ -235,6 +265,9 @@ public final class N03GmlExporter {
         return ring;
     }
 
+    /**
+     * 入力データを読み込む。
+     */
     private static List<RingRef> readRingContainer(
             XMLStreamReader reader, boolean interior) throws Exception {
         List<RingRef> rings = new ArrayList<>();
@@ -257,6 +290,9 @@ public final class N03GmlExporter {
         return rings;
     }
 
+    /**
+     * 入力データを読み込む。
+     */
     private static PolygonRef readPolygonPatch(
             XMLStreamReader reader) throws Exception {
         PolygonRef polygon = new PolygonRef();
@@ -283,6 +319,9 @@ public final class N03GmlExporter {
         return polygon;
     }
 
+    /**
+     * 入力データを読み込む。
+     */
     private void readSurface(XMLStreamReader reader) throws Exception {
         String id = attribute(reader, GML_NS, "id");
         if (id == null || id.isEmpty()) {
@@ -309,6 +348,9 @@ public final class N03GmlExporter {
         }
     }
 
+    /**
+     * 対象データを生成する。
+     */
     private Element createElement(XMLStreamReader reader, Document document) {
         String prefix = reader.getPrefix();
         String qualifiedName = prefix == null || prefix.isEmpty()
@@ -342,6 +384,9 @@ public final class N03GmlExporter {
         return element;
     }
 
+    /**
+     * 入力データを読み込む。
+     */
     private Document readFeatureDocument(XMLStreamReader reader)
             throws Exception {
         Document document = documentBuilder.newDocument();
@@ -370,6 +415,9 @@ public final class N03GmlExporter {
         return document;
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private static String fragment(String href) throws IOException {
         if (href == null || href.length() < 2 || href.charAt(0) != '#') {
             throw new IOException("Expected local GML reference, got: " + href);
@@ -377,6 +425,9 @@ public final class N03GmlExporter {
         return href.substring(1);
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private <T> T resolve(Map<String, T> values, String id, String kind)
             throws IOException {
         T value = values.get(id);
@@ -395,6 +446,9 @@ public final class N03GmlExporter {
         return value;
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private static boolean samePoint(
             double[] first, int firstOffset, double[] second, int secondOffset) {
         return Math.abs(first[firstOffset] - second[secondOffset]) <= 1e-10
@@ -402,6 +456,9 @@ public final class N03GmlExporter {
                         - second[secondOffset + 1]) <= 1e-10;
     }
 
+    /**
+     * 出力データを書き込む。
+     */
     private static void writeIntLittleEndian(
             ByteArrayOutputStream output, int value) {
         output.write(value & 0xff);
@@ -410,6 +467,9 @@ public final class N03GmlExporter {
         output.write((value >>> 24) & 0xff);
     }
 
+    /**
+     * 出力データを書き込む。
+     */
     private static void writeDoubleLittleEndian(
             ByteArrayOutputStream output, double value) {
         long bits = Double.doubleToLongBits(value);
@@ -418,10 +478,19 @@ public final class N03GmlExporter {
         }
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private Curve resolveCurve(String href) throws IOException {
+        /**
+         * 指定処理を実行する。
+         */
         return resolve(curves, fragment(href), "curve");
     }
 
+    /**
+     * 出力データを書き込む。
+     */
     private byte[] writeRing(RingRef ring) throws IOException {
         List<double[]> segments = new ArrayList<>();
         int pointCount = 0;
@@ -457,6 +526,9 @@ public final class N03GmlExporter {
 
         ByteArrayOutputStream output = new ByteArrayOutputStream(
                 4 + pointCount * 16);
+        /**
+         * 出力データを書き込む。
+         */
         writeIntLittleEndian(output, pointCount);
         for (int segmentIndex = 0; segmentIndex < segments.size(); segmentIndex++) {
             double[] segment = segments.get(segmentIndex);
@@ -464,32 +536,56 @@ public final class N03GmlExporter {
             for (int i = start; i < segment.length; i += 2) {
                 double latitude = segment[i];
                 double longitude = segment[i + 1];
+                /**
+                 * 出力データを書き込む。
+                 */
                 writeDoubleLittleEndian(output, longitude);
+                /**
+                 * 出力データを書き込む。
+                 */
                 writeDoubleLittleEndian(output, latitude);
             }
         }
         return output.toByteArray();
     }
 
+    /**
+     * 出力データを書き込む。
+     */
     private byte[] writeMultiPolygon(List<String> bounds) throws IOException {
         List<Surface> featureSurfaces = new ArrayList<>();
         for (String href : bounds) {
             featureSurfaces.add(
+                    /**
+                     * 指定処理を実行する。
+                     */
                     resolve(surfaces, fragment(href), "surface"));
         }
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         output.write(1);
+        /**
+         * 出力データを書き込む。
+         */
         writeIntLittleEndian(output, 6);
         int polygonCount = 0;
         for (Surface surface : featureSurfaces) {
             polygonCount += surface.polygons.size();
         }
+        /**
+         * 出力データを書き込む。
+         */
         writeIntLittleEndian(output, polygonCount);
 
         for (Surface surface : featureSurfaces) {
             for (PolygonRef polygon : surface.polygons) {
                 output.write(1);
+                /**
+                 * 出力データを書き込む。
+                 */
                 writeIntLittleEndian(output, 3);
+                /**
+                 * 出力データを書き込む。
+                 */
                 writeIntLittleEndian(output, polygon.rings.size());
                 for (RingRef ring : polygon.rings) {
                     byte[] ringBytes = writeRing(ring);
@@ -500,6 +596,9 @@ public final class N03GmlExporter {
         return output.toByteArray();
     }
 
+    /**
+     * 入力データを読み込む。
+     */
     private List<String> readAttributes(Document document) throws Exception {
         List<String> values = new ArrayList<>(fieldExpressions.size());
         for (XPathExpression expression : fieldExpressions) {
@@ -528,6 +627,9 @@ public final class N03GmlExporter {
         return values;
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private static String escapeTsv(String value) {
         return value.replace("\\", "\\\\")
                 .replace("\t", "\\t")
@@ -535,6 +637,9 @@ public final class N03GmlExporter {
                 .replace("\n", "\\n");
     }
 
+    /**
+     * 対象データを出力する。
+     */
     private long export(Path input, Path output, long maxRows)
             throws Exception {
         XMLInputFactory factory = XMLInputFactory.newFactory();
@@ -545,6 +650,9 @@ public final class N03GmlExporter {
                 XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
 
         long rows = 0;
+        /**
+         * リソースを確保し、処理後に解放する。
+         */
         try (InputStream stream = Files.newInputStream(input);
                 BufferedWriter writer = Files.newBufferedWriter(
                         output, StandardCharsets.UTF_8)) {
@@ -559,9 +667,15 @@ public final class N03GmlExporter {
                     String namespace = reader.getNamespaceURI();
                     String localName = reader.getLocalName();
                     if (GML_NS.equals(namespace) && "Curve".equals(localName)) {
+                        /**
+                         * 入力データを読み込む。
+                         */
                         readCurve(reader);
                     } else if (GML_NS.equals(namespace)
                             && "Surface".equals(localName)) {
+                        /**
+                         * 入力データを読み込む。
+                         */
                         readSurface(reader);
                     } else if ("AdministrativeBoundary".equals(localName)) {
                         Document feature = readFeatureDocument(reader);

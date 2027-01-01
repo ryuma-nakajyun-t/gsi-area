@@ -118,16 +118,28 @@ public class GsiAreaCsvParser {
         }
         CSVRecord header = records.get(HEADER_RECORD_INDEX);
         String dateHeader = japaneseDateHeader(surveyDate);
+        /**
+         * 指定処理を実行する。
+         */
         return hasColumn(header, dateHeader + "(k㎡)")
                 && hasColumn(header, dateHeader + "備考");
     }
 
+    /**
+     * 入力データを解析する。
+     */
     private List<CSVRecord> parseRecords(String csv) throws IOException {
+        /**
+         * リソースを確保し、処理後に解放する。
+         */
         try (CSVParser parser = CSVFormat.DEFAULT.parse(new StringReader(csv))) {
             return parser.getRecords();
         }
     }
 
+    /**
+     * 検索条件に一致する内容を取得する。
+     */
     private Map<String, Integer> findPrefectureCodes(List<CSVRecord> records, CSVRecord header) {
         int codeIndex = indexOf(header, "標準地域コード");
         int prefectureIndex = indexOf(header, "都道府県");
@@ -158,6 +170,9 @@ public class GsiAreaCsvParser {
         return result;
     }
 
+    /**
+     * 検索条件に一致する内容を取得する。
+     */
     private ColumnIndexes findColumnIndexes(CSVRecord header, LocalDate surveyDate) {
         String dateHeader = japaneseDateHeader(surveyDate);
         int areaIndex = indexOf(header, dateHeader + "(k㎡)");
@@ -170,6 +185,9 @@ public class GsiAreaCsvParser {
                 codeIndex, prefectureIndex, groupIndex, municipalityIndex, areaIndex, noteIndex);
     }
 
+    /**
+     * 検索条件に一致する内容を取得する。
+     */
     private int findGroupIndex(CSVRecord header) {
         for (int i = 0; i < header.size(); i++) {
             if (header.get(i).startsWith("郡")) {
@@ -179,6 +197,9 @@ public class GsiAreaCsvParser {
         throw new IllegalArgumentException("郡・支庁等の列が見つかりません");
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private int indexOf(CSVRecord header, String columnName) {
         for (int i = 0; i < header.size(); i++) {
             String value = header.get(i);
@@ -192,6 +213,9 @@ public class GsiAreaCsvParser {
         throw new IllegalArgumentException("CSVに必要な列がありません: " + columnName);
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private boolean hasColumn(CSVRecord header, String columnName) {
         for (int i = 0; i < header.size(); i++) {
             String value = header.get(i);
@@ -205,6 +229,9 @@ public class GsiAreaCsvParser {
         return false;
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private String value(CSVRecord record, int index) {
         if (index < 0 || index >= record.size()) {
             return "";
@@ -212,6 +239,9 @@ public class GsiAreaCsvParser {
         return record.get(index).trim();
     }
 
+    /**
+     * 入力データを解析する。
+     */
     private BigDecimal parseArea(String value, String code) {
         if (value.isBlank()) {
             throw new IllegalArgumentException("面積が空です。標準地域コード: " + code);
@@ -225,6 +255,9 @@ public class GsiAreaCsvParser {
         }
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private String japaneseDateHeader(LocalDate date) {
         if (date.isBefore(LocalDate.of(2019, 5, 1))) {
             throw new IllegalArgumentException("令和元年5月1日以降の日付を指定してください");
@@ -233,6 +266,9 @@ public class GsiAreaCsvParser {
         return "令和" + reiwaYear + "年" + date.getMonthValue() + "月" + date.getDayOfMonth() + "日";
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private record ColumnIndexes(
             int code,
             int prefecture,

@@ -29,8 +29,7 @@ import org.springframework.web.servlet.ModelAndView;
 @Controller
 public class WeatherDownloadHistoryController {
 
-    private static final Logger LOGGER =
-            LoggerFactory.getLogger(WeatherDownloadHistoryController.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(WeatherDownloadHistoryController.class);
 
     private final WeatherCsvRepository csvRepository;
 
@@ -55,6 +54,9 @@ public class WeatherDownloadHistoryController {
             model.addAttribute("downloads", csvRepository.findAll());
             return "weather-downloads";
         } catch (IllegalStateException exception) {
+            /**
+             * Retrieves the target list.
+             */
             return listError(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
         } catch (WeatherDatabaseException exception) {
             LOGGER.error("Could not load saved JMA weather downloads", exception);
@@ -65,11 +67,11 @@ public class WeatherDownloadHistoryController {
     /**
      * 観測所、期間、気象項目をキーに登録内容の詳細を表示する。
      *
-     * @param stationCode 気象庁の観測所コード
-     * @param startDate 取得期間の開始日
-     * @param endDate 取得期間の終了日
+     * @param stationCode  気象庁の観測所コード
+     * @param startDate    取得期間の開始日
+     * @param endDate      取得期間の終了日
      * @param elementCodes 取得した気象項目コード（カンマ区切り）
-     * @param model テンプレートに渡す詳細データ
+     * @param model        テンプレートに渡す詳細データ
      * @return 詳細画面。対象が存在しない場合は404の詳細画面
      */
     @GetMapping("/weather/downloads/detail")
@@ -80,14 +82,20 @@ public class WeatherDownloadHistoryController {
             @RequestParam String elementCodes,
             Model model) {
         try {
-            Optional<WeatherDownloadRecord> record =
-                    csvRepository.findByKey(stationCode, startDate, endDate, elementCodes);
+            Optional<WeatherDownloadRecord> record = csvRepository.findByKey(stationCode, startDate, endDate,
+                    elementCodes);
             if (record.isEmpty()) {
+                /**
+                 * 指定処理を実行する。
+                 */
                 return detailError(HttpStatus.NOT_FOUND, "指定された登録データが見つかりません。");
             }
             model.addAttribute("download", record.get());
             return "weather-download-detail";
         } catch (IllegalStateException exception) {
+            /**
+             * 指定処理を実行する。
+             */
             return detailError(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
         } catch (WeatherDatabaseException exception) {
             LOGGER.error("Could not load JMA weather download details", exception);
@@ -98,9 +106,9 @@ public class WeatherDownloadHistoryController {
     /**
      * DBに保存されたCSVまたはZIPを添付ファイルとして返す。
      *
-     * @param stationCode 気象庁の観測所コード
-     * @param startDate 取得期間の開始日
-     * @param endDate 取得期間の終了日
+     * @param stationCode  気象庁の観測所コード
+     * @param startDate    取得期間の開始日
+     * @param endDate      取得期間の終了日
      * @param elementCodes 取得した気象項目コード（カンマ区切り）
      * @return 保存ファイルのHTTP応答。対象が存在しない場合は404
      */
@@ -111,11 +119,13 @@ public class WeatherDownloadHistoryController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam String elementCodes) {
         try {
-            Optional<WeatherDownload> download =
-                    csvRepository.findFile(stationCode, startDate, endDate, elementCodes);
+            Optional<WeatherDownload> download = csvRepository.findFile(stationCode, startDate, endDate, elementCodes);
             if (download.isEmpty()) {
                 return ResponseEntity.notFound().build();
             }
+            /**
+             * 指定処理を実行する。
+             */
             return fileResponse(download.get());
         } catch (IllegalStateException exception) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
@@ -128,7 +138,7 @@ public class WeatherDownloadHistoryController {
     /**
      * エラー状態を含む登録済みデータ一覧を生成する。
      *
-     * @param status HTTPステータス
+     * @param status  HTTPステータス
      * @param message 画面に表示するエラー内容
      * @return 一覧データを空にしてエラーを設定した画面
      */
@@ -142,7 +152,7 @@ public class WeatherDownloadHistoryController {
     /**
      * エラー状態を含む登録データ詳細画面を生成する。
      *
-     * @param status HTTPステータス
+     * @param status  HTTPステータス
      * @param message 画面に表示するエラー内容
      * @return エラーを設定した詳細画面
      */
@@ -167,3 +177,4 @@ public class WeatherDownloadHistoryController {
         return new ResponseEntity<>(download.content(), headers, HttpStatus.OK);
     }
 }
+

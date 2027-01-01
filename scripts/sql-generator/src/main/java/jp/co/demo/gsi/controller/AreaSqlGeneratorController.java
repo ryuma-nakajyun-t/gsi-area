@@ -25,20 +25,32 @@ public class AreaSqlGeneratorController {
 
     private final AreaSqlGenerationService generationService;
 
+    /**
+     * インスタンスを初期化する。
+     */
     public AreaSqlGeneratorController(AreaSqlGenerationService generationService) {
         this.generationService = generationService;
     }
 
     @GetMapping("/")
+    /**
+     * 指定処理を実行する。
+     */
     public String index(@ModelAttribute("form") SqlGenerationForm form) {
         return "index";
     }
 
     @PostMapping("/generate")
+    /**
+     * Generates the result data.
+     */
     public Object generate(
             @Valid @ModelAttribute("form") SqlGenerationForm form,
             BindingResult bindingResult) {
         if (bindingResult.hasErrors()) {
+            /**
+             * 指定処理を実行する。
+             */
             return errorPage(form, HttpStatus.BAD_REQUEST, "入力内容を確認してください。");
         }
 
@@ -57,8 +69,14 @@ public class AreaSqlGeneratorController {
                     headers,
                     HttpStatus.OK);
         } catch (IllegalArgumentException exception) {
+            /**
+             * 指定処理を実行する。
+             */
             return errorPage(form, HttpStatus.BAD_REQUEST, exception.getMessage());
         } catch (IOException exception) {
+            /**
+             * 指定処理を実行する。
+             */
             return errorPage(
                     form,
                     HttpStatus.BAD_GATEWAY,
@@ -72,6 +90,9 @@ public class AreaSqlGeneratorController {
         }
     }
 
+    /**
+     * 指定処理を実行する。
+     */
     private ModelAndView errorPage(
             SqlGenerationForm form,
             HttpStatus status,
@@ -82,3 +103,4 @@ public class AreaSqlGeneratorController {
         return modelAndView;
     }
 }
+

@@ -4,50 +4,69 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>GSI データ管理 - ホーム</title>
-    <link rel="stylesheet" th:href="@{/style.css}">
-    <link rel="stylesheet" th:href="@{/system.css}">
+    <link rel="stylesheet" th:href="@{/common/style.css}">
+    <link rel="stylesheet" th:href="@{/common/system.css}">
 </head>
 <body class="gsi-system-page">
 <aside th:replace="~{fragments/system-nav :: sidebar}"></aside>
-<main>
-    <header class="page-header">
-        <div>
-            <p class="eyebrow">GSI DATA MANAGEMENT</p>
-            <h1>地理情報データ管理</h1>
-            <p class="summary">位置参照情報、面積、行政区域、気象データの各機能を利用できます。</p>
+<main class="gsi-home-main">
+    <section class="gsi-home-hero" aria-labelledby="gsi-home-title">
+        <div class="gsi-home-hero-copy">
+            <p class="gsi-home-kicker">GSI DATA MANAGEMENT</p>
+            <h1 id="gsi-home-title">地理情報業務を、ひとつの画面で。</h1>
+            <p>
+                国土地理院のデータを取得し、位置参照・面積・行政区域・気象情報を
+                分かりやすく統合管理します。
+            </p>
         </div>
-    </header>
 
-    <section class="gsi-home-grid" aria-label="画面一覧">
-        <a class="gsi-home-card" th:href="@{/isj}">
-            <h2>位置参照データ</h2>
-            <p>住所と緯度・経度の登録、検索、履歴確認を行います。</p>
-        </a>
-        <a class="gsi-home-card" th:href="@{/map}">
-            <h2>行政区域図</h2>
-            <p>都道府県を選んで市区町村の境界を表示します。</p>
-        </a>
-        <article class="gsi-home-card gsi-home-group">
-            <h2>面積</h2>
-            <p>面積データを確認・登録します。</p>
-            <div class="gsi-home-links">
-                <a th:href="@{/areas}">面積一覧</a>
-                <a th:href="@{/area-sql}">面積SQL生成</a>
+        <div class="gsi-home-system-frame" aria-label="主要データ管理画面イメージ">
+            <div class="gsi-home-browser-bar">
+                <span></span><span></span><span></span>
+                <strong>GSI データ管理</strong>
             </div>
-        </article>
-        <a class="gsi-home-card" th:href="@{/weather/national}">
-            <h2>気象データ取得</h2>
-            <p>東京を含む全国の観測所を選び、気象データを取得・登録します。</p>
-        </a>
-        <article class="gsi-home-card gsi-home-group">
-            <h2>運用</h2>
-            <p>登録済みの気象データとシステムの状態を確認します。</p>
-            <div class="gsi-home-links">
-                <a th:href="@{/weather/downloads}">取得データ一覧</a>
-                <a th:href="@{/weather/operations}">気象データ運用状況</a>
-                <a th:href="@{/operations/logs}">操作ログ</a>
+            <div class="gsi-home-dashboard">
+                <aside class="gsi-home-mini-nav" aria-hidden="true">
+                    <strong>GSI</strong>
+                    <i class="active"></i><i></i><i></i><i></i>
+                </aside>
+                <div class="gsi-home-dashboard-body">
+                    <div class="gsi-home-filter-row">
+                        <b>データ一覧</b>
+                        <span>地域を選択</span><span>期間を選択</span>
+                    </div>
+                    <div class="gsi-home-table">
+                        <div class="gsi-home-table-head">
+                            <span>都道府県</span><span>名称</span><span>調査日</span><span>状態</span>
+                        </div>
+                        <div><span>東京都</span><span>千代田区</span><span>2026/07/01</span><em>登録済</em></div>
+                        <div><span>大阪府</span><span>大阪市</span><span>2026/07/01</span><em>登録済</em></div>
+                        <div><span>北海道</span><span>札幌市</span><span>2026/07/01</span><em>登録済</em></div>
+                        <div><span>福岡県</span><span>福岡市</span><span>2026/07/01</span><em>登録済</em></div>
+                        <div><span>京都府</span><span>京都市</span><span>2026/07/01</span><em>登録済</em></div>
+                    </div>
+                </div>
             </div>
-        </article>
+        </div>
+    </section>
+
+    <section class="gsi-home-features" aria-label="主要機能">
+        <a th:href="@{/isj}">
+            <span class="gsi-feature-number">01</span>
+            <span><strong>位置参照情報</strong><small>住所から緯度・経度を検索</small></span>
+        </a>
+        <a th:href="@{/area-sql}">
+            <span class="gsi-feature-number">02</span>
+            <span><strong>面積データ</strong><small>一覧とSQLを生成</small></span>
+        </a>
+        <a th:href="@{/map}">
+            <span class="gsi-feature-number">03</span>
+            <span><strong>行政区域図</strong><small>都道府県境界を確認</small></span>
+        </a>
+        <a th:href="@{/weather/national}">
+            <span class="gsi-feature-number">04</span>
+            <span><strong>気象データ</strong><small>全国観測所から取得</small></span>
+        </a>
     </section>
 </main>
 </body>

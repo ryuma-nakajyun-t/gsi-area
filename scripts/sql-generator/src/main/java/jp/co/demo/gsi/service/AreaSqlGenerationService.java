@@ -21,6 +21,9 @@ public class AreaSqlGenerationService {
     private final GsiAreaCsvParser csvParser;
     private final AreaSqlWriter sqlWriter;
 
+    /**
+     * インスタンスを初期化する。
+     */
     public AreaSqlGenerationService(
             GsiAreaSourceClient sourceClient,
             GsiAreaCsvParser csvParser,
@@ -30,6 +33,9 @@ public class AreaSqlGenerationService {
         this.sqlWriter = sqlWriter;
     }
 
+    /**
+     * Generates the result data.
+     */
     public GeneratedSql generate(LocalDate surveyDate, String userName)
             throws IOException, InterruptedException {
         GsiAreaSourceClient.SourceDataset dataset = sourceClient.findCsvForDate(surveyDate);

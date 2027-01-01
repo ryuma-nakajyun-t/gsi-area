@@ -19,15 +19,16 @@ import java.time.LocalDate;
  * @param updatedBy           更新ユーザー
  */
 public record AreaRecord(
-                String localGovernmentCode,
-                int prefectureCode,
-                String unitType,
-                String unitName,
-                BigDecimal areaKm2,
-                String areaNote,
-                LocalDate surveyDate,
-                String sourceName,
-                String sourceUrl,
-                String createdBy,
-                String updatedBy) {
+        String localGovernmentCode,
+        int prefectureCode,
+        String unitType,
+        String unitName,
+        BigDecimal areaKm2,
+        String areaNote,
+        LocalDate surveyDate,
+        String sourceName,
+        String sourceUrl,
+        String createdBy,
+        String updatedBy) {
 }
+

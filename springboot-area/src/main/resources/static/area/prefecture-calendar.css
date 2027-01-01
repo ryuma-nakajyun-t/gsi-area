@@ -1,0 +1,156 @@
+.calendar-selection {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 18px 0;
+}
+
+.calendar-selection p {
+    margin: 0;
+}
+
+.calendar-button {
+    min-width: 38px;
+    min-height: 38px;
+    padding: 7px 12px;
+    border: 1px solid #c7d3e0;
+    border-radius: 6px;
+    background: #fff;
+    color: #20344f;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.calendar-button:hover {
+    border-color: #2874a9;
+    background: #f2f7fc;
+}
+
+.calendar-button:focus-visible {
+    outline: 3px solid rgb(40 116 169 / 35%);
+    outline-offset: 2px;
+}
+
+.calendar-button-primary {
+    border-color: #2874a9;
+    background: #2874a9;
+    color: #fff;
+    font-weight: 600;
+}
+
+.calendar-button-primary:hover {
+    background: #1d5f8e;
+    color: #fff;
+}
+
+.date-picker-dialog {
+    box-sizing: border-box;
+    width: min(420px, calc(100% - 32px));
+    max-width: calc(100% - 32px);
+    margin: auto;
+    padding: 22px;
+    border: 1px solid #d5deea;
+    border-radius: 12px;
+    background: #fff;
+    color: #20344f;
+    box-shadow: 0 16px 48px rgb(20 43 73 / 20%);
+}
+
+.date-picker-dialog::backdrop {
+    background: rgb(20 43 73 / 42%);
+    backdrop-filter: blur(2px);
+}
+
+.date-picker-dialog h2 {
+    margin: 0 0 18px;
+    font-size: 18px;
+}
+
+.calendar-controls {
+    display: grid;
+    grid-template-columns: 40px 1fr 40px;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.calendar-controls h3 {
+    margin: 0;
+    text-align: center;
+    font-size: 16px;
+}
+
+.custom-calendar {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 2px;
+}
+
+.custom-calendar th {
+    padding: 6px 0;
+    background: transparent;
+    color: #687991;
+    font-size: 12px;
+    text-align: center;
+}
+
+.custom-calendar td {
+    height: 42px;
+    padding: 0;
+    border: 0;
+    text-align: center;
+}
+
+.calendar-day {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    background: transparent;
+    color: #20344f;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.calendar-day:hover {
+    background: #edf4fb;
+}
+
+.calendar-day:focus-visible {
+    outline: 3px solid rgb(40 116 169 / 35%);
+    outline-offset: 1px;
+}
+
+.calendar-day[aria-pressed="true"] {
+    background: #2874a9;
+    color: #fff;
+    font-weight: 700;
+}
+
+.calendar-day[aria-current="date"]:not([aria-pressed="true"]) {
+    border-color: #2874a9;
+    color: #1d5f8e;
+    font-weight: 700;
+}
+
+.calendar-dialog-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+@media (max-width: 600px) {
+    .calendar-selection {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .date-picker-dialog {
+        padding: 18px 14px;
+    }
+}
